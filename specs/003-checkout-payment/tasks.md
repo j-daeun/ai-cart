@@ -81,10 +81,10 @@
 
 **Independent Test**: `tests/e2e/checkout.spec.ts` 단독 실행
 
-- [ ] T022 [P] [US2] 주문서 화면 + CheckoutPage 클라이언트 컴포넌트 — `src/app/checkout/page.tsx` + `src/components/checkout/CheckoutPage.tsx`: `source=cart`이면 Zustand cart store에서 items 로드, `source=direct`이면 searchParams(`productId, productName, price, options, quantity`)에서 items 구성, `ShippingForm` + `OrderSummary` 렌더, 결제 버튼 (초기 disabled, shipping 필드 모두 채워지면 활성화)
-- [ ] T023 [P] [US2] ShippingForm 컴포넌트 — `src/components/checkout/ShippingForm.tsx`: 이름(필수), 연락처(필수, 정규식: `/^010-\d{4}-\d{4}$/`), 배송지(필수) 입력 필드, 각 필드 blur 시 유효성 검사 오류 메시지, `onChange` 콜백으로 상위에 값 전달
-- [ ] T024 [P] [US2] OrderSummary 컴포넌트 — `src/components/checkout/OrderSummary.tsx`: 주문 항목 목록 (상품명, 옵션, 수량, 소계), 총 금액 표시
-- [ ] T025 [US2] 주문서 E2E 테스트 — `tests/e2e/checkout.spec.ts`: (1) 장바구니 경로 → 주문서 항목 확인, (2) 바로 구매 경로 → 주문서 항목 확인 (장바구니 항목 없음), (3) 필수 항목 비워두고 결제 클릭 → 오류 메시지, (4) 모두 입력 → 결제 버튼 활성화, (5) 연락처 형식 오류 → 오류 메시지
+- [x] T022 [P] [US2] 주문서 화면 + CheckoutPage 클라이언트 컴포넌트 — `src/app/checkout/page.tsx` + `src/components/checkout/CheckoutPage.tsx`: `source=cart`이면 Zustand cart store에서 items 로드, `source=direct`이면 searchParams(`productId, productName, price, options, quantity`)에서 items 구성, `ShippingForm` + `OrderSummary` 렌더, 결제 버튼 (초기 disabled, shipping 필드 모두 채워지면 활성화)
+- [x] T023 [P] [US2] ShippingForm 컴포넌트 — `src/components/checkout/ShippingForm.tsx`: 이름(필수), 연락처(필수, 정규식: `/^010-\d{4}-\d{4}$/`), 배송지(필수) 입력 필드, 각 필드 blur 시 유효성 검사 오류 메시지, `onChange` 콜백으로 상위에 값 전달
+- [x] T024 [P] [US2] OrderSummary 컴포넌트 — `src/components/checkout/OrderSummary.tsx`: 주문 항목 목록 (상품명, 옵션, 수량, 소계), 총 금액 표시
+- [x] T025 [US2] 주문서 E2E 테스트 — `tests/e2e/checkout.spec.ts`: (1) 장바구니 경로 → 주문서 항목 확인, (2) 바로 구매 경로 → 주문서 항목 확인 (장바구니 항목 없음), (3) 필수 항목 비워두고 결제 클릭 → 오류 메시지, (4) 모두 입력 → 결제 버튼 활성화, (5) 연락처 형식 오류 → 오류 메시지
 
 **Checkpoint**: `tests/e2e/checkout.spec.ts` 단독 통과
 
