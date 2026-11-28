@@ -41,6 +41,10 @@ export default async function ProductDetailPage({ params }: Props) {
       <ProductDetailInteractive
         optionGroups={product.optionGroups}
         stocks={product.stocks}
+        productId={id}
+        productName={product.name}
+        productPrice={product.price}
+        thumbnailUrl={product.thumbnailUrl}
       />
 
       {/* 긴 상세 이미지 — detailImageUrl이 없으면 렌더링 안 함 (FR-002) */}

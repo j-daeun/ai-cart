@@ -1,17 +1,31 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import type { OptionGroup, StockEntry } from "@/types/product";
+import { useCartStore } from "@/lib/cart/store";
 
 interface ProductDetailInteractiveProps {
   optionGroups: OptionGroup[];
   stocks: StockEntry[];
+  // T015/T016: 장바구니·구매 버튼 활성화를 위해 추가
+  productId: string;
+  productName: string;
+  productPrice: number;
+  thumbnailUrl: string | null;
 }
 
 export default function ProductDetailInteractive({
   optionGroups,
   stocks,
+  productId,
+  productName,
+  productPrice,
+  thumbnailUrl,
 }: ProductDetailInteractiveProps) {
+  const router = useRouter();
+  const addItem = useCartStore((s) => s.addItem);
+
   // 선택된 옵션 상태 — groupId → 선택된 valueId (FR-022: useState만 사용)
   const [selectedOptions, setSelectedOptions] = useState<
     Record<string, string>
@@ -22,6 +36,44 @@ export default function ProductDetailInteractive({
   const isAllSoldOut = stocks.length > 0 && stocks.every((s) => s.quantity === 0);
   const isButtonEnabled =
     !isAllSoldOut && (optionGroups.length === 0 || isAllSelected);
+
+  // selectedOptions { groupId: valueId } → { groupName: optionValue }
+  function resolveOptionLabels(): Record<string, string> {
+    const result: Record<string, string> = {};
+    for (const group of optionGroups) {
+      const valueId = selectedOptions[group.id];
+      if (!valueId) continue;
+      const option = group.options.find((o) => o.id === valueId);
+      if (option) result[group.name] = option.value;
+    }
+    return result;
+  }
+
+  // T015: 장바구니에 담기
+  function handleAddToCart() {
+    addItem({
+      productId,
+      productName,
+      productPrice,
+      selectedOptions: resolveOptionLabels(),
+      quantity: 1,
+      thumbnailUrl,
+    });
+    alert("장바구니에 담겼습니다.");
+  }
+
+  // T016: 구매하기 (바로 구매)
+  function handleBuyNow() {
+    const params = new URLSearchParams({
+      source: "direct",
+      productId,
+      productName,
+      price: String(productPrice),
+      options: JSON.stringify(resolveOptionLabels()),
+      quantity: "1",
+    });
+    router.push(`/checkout?${params.toString()}`);
+  }
 
   return (
     // autoComplete="off" — 브라우저의 bfcache 폼 복원 방지 (FR-022, spec.md Q3)
@@ -87,6 +139,7 @@ export default function ProductDetailInteractive({
           type="button"
           disabled={!isButtonEnabled}
           aria-disabled={!isButtonEnabled}
+          onClick={isButtonEnabled ? handleBuyNow : undefined}
           className={[
             "flex-1 py-3 rounded font-semibold",
             isButtonEnabled
@@ -100,6 +153,7 @@ export default function ProductDetailInteractive({
           type="button"
           disabled={!isButtonEnabled}
           aria-disabled={!isButtonEnabled}
+          onClick={isButtonEnabled ? handleAddToCart : undefined}
           className={[
             "flex-1 py-3 rounded font-semibold border",
             isButtonEnabled

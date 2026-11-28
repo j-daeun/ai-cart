@@ -63,13 +63,13 @@
 
 **Independent Test**: `tests/e2e/cart.spec.ts` 단독 실행
 
-- [ ] T015 [US1] S2 "장바구니에 담기" 버튼 활성화 — `src/components/product-detail/ProductDetailInteractive.tsx`: props에 `productId: string, productName: string, productPrice: number, thumbnailUrl: string` 추가, 버튼 onClick에 cart store `addItem` 호출 (selectedOptions를 `{그룹명: 옵션값}` 형식으로 변환), 추가 성공 시 토스트 또는 시각적 피드백 (간단 `alert` 허용). **필수**: 상위 `src/app/products/[id]/page.tsx`에서 신규 props(`productId`, `productName`, `productPrice`, `thumbnailUrl`)를 `ProductDetailInteractive`에 전달하도록 수정
-- [ ] T016 [US1] S2 "구매하기" 버튼 활성화 — `src/components/product-detail/ProductDetailInteractive.tsx`: 클릭 시 `/checkout?source=direct&productId={id}&productName={name}&price={price}&options={encodeURIComponent(JSON.stringify(resolvedOptions))}&quantity=1`으로 `router.push`, 장바구니는 변경하지 않음
-- [ ] T017 [P] [US1] 장바구니 화면 — `src/app/cart/page.tsx`: Client Component 또는 서버 진입 + Client 위임, `CartItemList` 렌더, cart.items 비어있으면 `EmptyCart` 렌더, "주문하기" 버튼 → `/checkout?source=cart`
-- [ ] T018 [P] [US1] CartItemList 컴포넌트 — `src/components/cart/CartItemList.tsx`: `items: CartItem[]` 수신, `CartItemRow` 목록 렌더, 하단에 총 금액(`items.reduce((s,i) => s + i.productPrice * i.quantity, 0)`) 표시
-- [ ] T019 [P] [US1] CartItemRow 컴포넌트 — `src/components/cart/CartItemRow.tsx`: 상품명·옵션·수량·소계 표시, "-" 버튼(수량 1 미만이면 항목 삭제), "+" 버튼, 삭제 버튼(`removeItem`), 각 버튼에 `aria-label` 명시 (예: "수량 줄이기", "수량 늘리기", "장바구니에서 삭제")
-- [ ] T020 [US1] EmptyCart 컴포넌트 — `src/components/cart/EmptyCart.tsx`: "장바구니가 비어있습니다" 안내 + 쇼핑 계속하기 링크(`/`)
-- [ ] T021 [US1] 장바구니 E2E 테스트 — `tests/e2e/cart.spec.ts`: (1) 옵션 선택 → 장바구니 담기 → /cart → 항목 확인, (2) 수량 "+/-" → 금액 갱신, (3) 같은 옵션 두 번 담기 → 수량 합산, (4) 삭제 → 항목 제거, (5) 모두 삭제 → EmptyCart, (6) 구매하기 버튼 → /checkout?source=direct URL 파라미터 확인, (7) 바로 구매 후 장바구니 불변 확인
+- [x] T015 [US1] S2 "장바구니에 담기" 버튼 활성화 — `src/components/product-detail/ProductDetailInteractive.tsx`: props에 `productId: string, productName: string, productPrice: number, thumbnailUrl: string` 추가, 버튼 onClick에 cart store `addItem` 호출 (selectedOptions를 `{그룹명: 옵션값}` 형식으로 변환), 추가 성공 시 토스트 또는 시각적 피드백 (간단 `alert` 허용). **필수**: 상위 `src/app/products/[id]/page.tsx`에서 신규 props(`productId`, `productName`, `productPrice`, `thumbnailUrl`)를 `ProductDetailInteractive`에 전달하도록 수정
+- [x] T016 [US1] S2 "구매하기" 버튼 활성화 — `src/components/product-detail/ProductDetailInteractive.tsx`: 클릭 시 `/checkout?source=direct&productId={id}&productName={name}&price={price}&options={encodeURIComponent(JSON.stringify(resolvedOptions))}&quantity=1`으로 `router.push`, 장바구니는 변경하지 않음
+- [x] T017 [P] [US1] 장바구니 화면 — `src/app/cart/page.tsx`: Client Component 또는 서버 진입 + Client 위임, `CartItemList` 렌더, cart.items 비어있으면 `EmptyCart` 렌더, "주문하기" 버튼 → `/checkout?source=cart`
+- [x] T018 [P] [US1] CartItemList 컴포넌트 — `src/components/cart/CartItemList.tsx`: `items: CartItem[]` 수신, `CartItemRow` 목록 렌더, 하단에 총 금액(`items.reduce((s,i) => s + i.productPrice * i.quantity, 0)`) 표시
+- [x] T019 [P] [US1] CartItemRow 컴포넌트 — `src/components/cart/CartItemRow.tsx`: 상품명·옵션·수량·소계 표시, "-" 버튼(수량 1 미만이면 항목 삭제), "+" 버튼, 삭제 버튼(`removeItem`), 각 버튼에 `aria-label` 명시 (예: "수량 줄이기", "수량 늘리기", "장바구니에서 삭제")
+- [x] T020 [US1] EmptyCart 컴포넌트 — `src/components/cart/EmptyCart.tsx`: "장바구니가 비어있습니다" 안내 + 쇼핑 계속하기 링크(`/`)
+- [x] T021 [US1] 장바구니 E2E 테스트 — `tests/e2e/cart.spec.ts`: (1) 옵션 선택 → 장바구니 담기 → /cart → 항목 확인, (2) 수량 "+/-" → 금액 갱신, (3) 같은 옵션 두 번 담기 → 수량 합산, (4) 삭제 → 항목 제거, (5) 모두 삭제 → EmptyCart, (6) 구매하기 버튼 → /checkout?source=direct URL 파라미터 확인, (7) 바로 구매 후 장바구니 불변 확인
 
 **Checkpoint**: `tests/e2e/cart.spec.ts` 단독 통과
 
