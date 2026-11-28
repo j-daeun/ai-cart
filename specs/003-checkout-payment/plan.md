@@ -22,7 +22,7 @@ Constitution 원칙 I 예외에 따라 장애 시나리오 E2E 테스트를 먼�
 
 **Language/Version**: TypeScript 6.0.3 / Node.js 20 LTS (Next.js 15.5)
 
-**Primary Dependencies**: Next.js 15 App Router, TanStack Query 5, Zustand, Supabase JS 2, `@tosspayments/tosspayments-js` (신규 — 체크포인트 A에서 승인)
+**Primary Dependencies**: Next.js 15 App Router, TanStack Query 5, Zustand, Supabase JS 2, `@tosspayments/tosspayments-sdk` (신규 — 체크포인트 A에서 승인, 실제 npm 패키지명)
 
 **Storage**:
 - Supabase PostgreSQL: `orders`, `order_items`, `payment_attempts` 테이블 신규
