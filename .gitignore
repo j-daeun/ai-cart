@@ -20,6 +20,9 @@ supabase/.temp/
 .DS_Store
 Thumbs.db
 
+# Bash crash dumps (OOM 등 비정상 종료 시 생성)
+*.stackdump
+
 # Editor
 .idea/
 
