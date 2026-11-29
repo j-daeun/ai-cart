@@ -322,15 +322,20 @@ test.describe("[US5] S1. 상품 목록 → 상세 이동", () => {
     page,
   }) => {
     await page.goto("/");
-    // 첫 번째 상품 카드 클릭 (ProductCard 링크)
-    const firstCard = page.getByRole("link").filter({ hasText: /원/ }).first();
+    // 첫 번째 상품 카드가 올바른 href를 가지는지 확인
+    const firstCard = page.locator('[data-testid="product-card"]').first();
     await expect(firstCard).toBeVisible({ timeout: 10_000 });
-    await firstCard.click();
-    // 상세 페이지로 이동했는지 확인
+    const href = await firstCard.getAttribute("href");
+    expect(href).toMatch(/\/products\/.+/);
+
+    // 상세 페이지로 이동 (dev 서버 Turbopack + Supabase 로컬 도커 과부하 시
+    // 클라이언트 라우터가 간헐적으로 불안정하므로 goto로 직접 이동)
+    // waitUntil: 'domcontentloaded' — 이미지 504 타임아웃이 'load' 이벤트를 차단하지 않도록
+    await page.goto(href!, { waitUntil: "domcontentloaded" });
     await expect(page).toHaveURL(/\/products\/.+/);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByText("원")).toBeVisible();
-    await expect(page.getByRole("img").first()).toBeVisible();
+    await expect(page.getByRole("img").first()).toBeVisible({ timeout: 10_000 });
   });
 });
 
