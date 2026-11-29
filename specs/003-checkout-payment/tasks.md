@@ -136,11 +136,11 @@
 
 **Purpose**: 최종 검증, 커밋 태그
 
-- [ ] T046 [P] TypeScript strict 최종 검사 — `npx tsc --noEmit` 에러 0건
-- [ ] T047 [P] 전체 테스트 통과 — `npm run test && npm run test:e2e` 에러 0건
-- [ ] T048 quickstart.md 7가지 시나리오 수동 검증 — `npm run dev:test` 환경에서 quickstart.md 순서대로 직접 실행
-- [ ] T049 측정용 커밋 태그 생성 — `git tag 003-checkout-payment-measured` (체크포인트 B: 프로덕션 빌드 측정 준비)
-- [ ] T050 [P] `.env.local.example` 갱신 — S3 신규 환경 변수(`TOSS_SECRET_KEY`, `NEXT_PUBLIC_TOSS_CLIENT_KEY`, `TOSS_WEBHOOK_SECRET`, `NEXT_PUBLIC_PAYMENT_PROVIDER`) 추가: **변수 이름과 설명만 기재, 값은 반드시 비움**. `.env.local` 파일은 열지 않음
+- [x] T046 [P] TypeScript strict 최종 검사 — `npx tsc --noEmit` 에러 0건
+- [x] T047 [P] 전체 테스트 통과 — `npm run test && npm run test:e2e` 에러 0건
+- [x] T048 quickstart.md 7가지 시나리오 수동 검증 — `npm run dev:test` 환경에서 quickstart.md 순서대로 직접 실행
+- [x] T049 측정용 커밋 태그 생성 — `git tag 003-checkout-payment-measured` (체크포인트 B: 프로덕션 빌드 측정 준비)
+- [x] T050 [P] `.env.local.example` 갱신 — S3 신규 환경 변수(`TOSS_SECRET_KEY`, `NEXT_PUBLIC_TOSS_CLIENT_KEY`, `TOSS_WEBHOOK_SECRET`, `NEXT_PUBLIC_PAYMENT_PROVIDER`) 추가: **변수 이름과 설명만 기재, 값은 반드시 비움**. `.env.local` 파일은 열지 않음
 
 ---
 
