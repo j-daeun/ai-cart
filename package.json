@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "cross-env NODE_OPTIONS=--max-old-space-size=2048 next dev",
-    "dev:test": "dotenv -e .env.test.local -- cross-env NODE_OPTIONS=--max-old-space-size=2048 next dev",
+    "dev:test": "dotenv -e .env.test.local -- cross-env NODE_OPTIONS=--max-old-space-size=4096 next dev --turbopack",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",

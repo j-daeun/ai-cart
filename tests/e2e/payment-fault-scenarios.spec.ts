@@ -181,13 +181,14 @@ test("[시나리오 2] 새로고침: delay 중 refresh → 주문 상태 이어�
     failUrl,
     scenario: "delay:3000",
   });
-  await page.goto(`/fake-pg?${fakePgParams.toString()}`);
+  // waitUntil: 'domcontentloaded' — script(setTimeout) 실행 전 반환하여 delay 중 URL 확인
+  await page.goto(`/fake-pg?${fakePgParams.toString()}`, { waitUntil: "domcontentloaded" });
 
-  // fake-pg 화면 확인
+  // fake-pg 화면 확인 (delay 중이므로 아직 payment/success로 이동 안 됨)
   await expect(page).toHaveURL(/fake-pg/);
 
-  // delay 중 새로고침
-  await page.reload();
+  // delay 중 새로고침 (domcontentloaded — script 실행 전 반환)
+  await page.reload({ waitUntil: "domcontentloaded" });
 
   // 새로고침 후에도 fake-pg 화면이 다시 렌더 (delay 재시작)
   await expect(page).toHaveURL(/fake-pg/);

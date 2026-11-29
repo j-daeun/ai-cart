@@ -5,6 +5,7 @@
 
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
 
+
 type SeedProduct = {
   id: string;
   price: number;
@@ -59,6 +60,7 @@ test("[US3] 결제 성공: 장바구니 → 성공 화면 → 주문 항목 장�
   page,
   request,
 }) => {
+  test.setTimeout(120_000);
   const product = await getAvailableProduct(request);
 
   await page.goto("/cart");
@@ -71,8 +73,8 @@ test("[US3] 결제 성공: 장바구니 → 성공 화면 → 주문 항목 장�
   await expect(payBtn).toBeEnabled({ timeout: 3_000 });
   await payBtn.click();
 
-  // fake-pg success → /payment/success
-  await page.waitForURL(/payment\/success/, { timeout: 15_000 });
+  // fake-pg success → /payment/success (첫 컴파일 시 60s 이상 소요 가능)
+  await page.waitForURL(/payment\/success/, { timeout: 90_000 });
 
   // 성공 화면: "결제가 완료되었습니다" + 주문 번호
   await expect(page.getByText(/결제가 완료되었습니다/)).toBeVisible({ timeout: 10_000 });

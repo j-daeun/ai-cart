@@ -66,9 +66,9 @@ test("[US2] 시나리오 1: 장바구니 경로 → 주문서 항목 확인", as
 
   // 상품명 표시
   await expect(page.getByText(product.name)).toBeVisible({ timeout: 5_000 });
-  // 금액 표시
+  // 금액 표시 (아이템 소계와 합계가 동일할 수 있으므로 first())
   await expect(
-    page.getByText(new RegExp(product.price.toLocaleString("ko-KR")))
+    page.getByText(new RegExp(product.price.toLocaleString("ko-KR"))).first()
   ).toBeVisible();
   // 배송 정보 입력 폼 표시
   await expect(page.getByLabel("이름")).toBeVisible();

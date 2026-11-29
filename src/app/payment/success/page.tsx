@@ -9,6 +9,7 @@ import { confirmPaymentAndUpdate } from "@/lib/payments/confirmPayment";
 import PaymentResultView from "@/components/payment/PaymentResultView";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { PaymentDisplayStatus } from "@/types/payment";
+import type { OrderSource } from "@/types/order";
 
 interface Props {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -44,7 +45,7 @@ export default async function PaymentSuccessPage({ searchParams }: Props) {
   const displayStatus: PaymentDisplayStatus =
     statusMap[result.status] ?? "unknown";
 
-  // 주문 항목 조회 (성공 화면용)
+  // 주문 항목·source 조회 (성공 화면용)
   let orderItems: Array<{
     productName: string;
     selectedOptions: Record<string, string>;
@@ -52,6 +53,7 @@ export default async function PaymentSuccessPage({ searchParams }: Props) {
     subtotal: number;
   }> = [];
   let totalAmount = amount;
+  let orderSource: OrderSource | undefined;
 
   if (displayStatus === "success") {
     const supabase = await createServerSupabaseClient();
@@ -60,6 +62,7 @@ export default async function PaymentSuccessPage({ searchParams }: Props) {
       .select(
         `
         total_amount,
+        source,
         order_items (
           product_name,
           selected_options,
@@ -73,6 +76,7 @@ export default async function PaymentSuccessPage({ searchParams }: Props) {
 
     if (order) {
       totalAmount = order.total_amount;
+      orderSource = order.source as OrderSource;
       orderItems = (
         order.order_items as Array<{
           product_name: string;
@@ -95,6 +99,7 @@ export default async function PaymentSuccessPage({ searchParams }: Props) {
       orderNumber={result.orderNumber}
       items={orderItems}
       totalAmount={totalAmount}
+      source={orderSource}
       failureReason={result.failureReason}
     />
   );

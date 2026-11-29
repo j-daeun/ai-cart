@@ -6,6 +6,14 @@
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
 
 // ---------------------------------------------------------------------------
+// Warm-up: /checkout 경로 사전 컴파일 (dev 모드 첫 방문 지연 방지)
+// ---------------------------------------------------------------------------
+
+test.beforeAll(async ({ request }) => {
+  await request.get("/checkout?source=cart");
+});
+
+// ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
@@ -61,7 +69,8 @@ test("[US1] 시나리오 1: 옵션 선택 → 장바구니 담기 → 항목 확
   // 장바구니 페이지 이동
   await page.goto("/cart");
   await expect(page.getByText(product.name)).toBeVisible();
-  await expect(page.getByText(/원/)).toBeVisible();
+  // 아이템 소계와 합계가 동일할 수 있으므로 first()로 첫 번째 가격 요소 확인
+  await expect(page.getByText(/원/).first()).toBeVisible();
 });
 
 // ---------------------------------------------------------------------------
@@ -100,12 +109,13 @@ test("[US1] 시나리오 2: 수량 변경 → 금액 갱신", async ({ page, req
   await page.reload();
 
   const expectedTotal = (product.price * 2).toLocaleString("ko-KR");
-  await expect(page.getByText(new RegExp(expectedTotal))).toBeVisible();
+  // 아이템 소계와 합계가 동일할 수 있으므로 first()로 첫 번째 가격 요소 확인
+  await expect(page.getByText(new RegExp(expectedTotal)).first()).toBeVisible();
 
   // "+" 클릭 → 수량 3
   await page.getByRole("button", { name: "수량 늘리기" }).click();
   const newTotal = (product.price * 3).toLocaleString("ko-KR");
-  await expect(page.getByText(new RegExp(newTotal))).toBeVisible();
+  await expect(page.getByText(new RegExp(newTotal)).first()).toBeVisible();
 });
 
 // ---------------------------------------------------------------------------
@@ -248,7 +258,7 @@ test("[US1] 시나리오 6: 구매하기 → /checkout?source=direct 이동", as
   // no-option 상품은 버튼이 바로 활성화됨
   await page.getByRole("button", { name: "구매하기" }).click();
 
-  await page.waitForURL(/checkout/, { timeout: 5_000 });
+  await page.waitForURL(/checkout/, { timeout: 15_000 });
   expect(page.url()).toContain("source=direct");
   expect(page.url()).toContain(product.id);
 });
@@ -295,7 +305,7 @@ test("[US1] 시나리오 7: 바로 구매 후 장바구니 항목 유지", async
   const buyBtn = page.getByRole("button", { name: "구매하기" });
   if (await buyBtn.isEnabled()) {
     await buyBtn.click();
-    await page.waitForURL(/checkout/, { timeout: 5_000 });
+    await page.waitForURL(/checkout/, { timeout: 15_000 });
   }
 
   // 장바구니 돌아가서 상품 A 여전히 존재 확인

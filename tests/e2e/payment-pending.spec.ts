@@ -10,6 +10,15 @@
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
 import crypto from "crypto";
 
+// 사용하는 모든 라우트 사전 컴파일 (Windows dev 초기 로딩 대응)
+test.beforeAll(async ({ request }) => {
+  await Promise.allSettled([
+    request.get("/api/orders/warmup"),                 // GET /api/orders/[orderNumber] 라우트 컴파일
+    request.get("/api/products?limit=20"),
+    request.get("/payment/success?paymentKey=x&orderId=warmup&amount=100"),
+  ]);
+});
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -175,10 +184,11 @@ test("[시나리오 2] 60초 경과 → 확인 중 문구 변경", async ({
   await expect(statusRegion).toContainText(/확인하고 있습니다/);
 
   // TanStack Query 첫 폴링 응답 대기 → useEffect 실행 완료 & 이벤트 리스너 등록 보장
+  // timeout: 30_000 — Turbopack 첫 컴파일 시 /api/orders/[orderNumber] 라우트 15~30s 소요 대응
   await page.waitForResponse(
     (resp) =>
       resp.url().includes(`/api/orders/${orderNumber}`) && resp.status() === 200,
-    { timeout: 10_000 }
+    { timeout: 30_000 }
   );
 
   // __testFastForward 이벤트 발화 → setShowExtendedMessage(true)

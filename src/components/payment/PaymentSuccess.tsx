@@ -27,14 +27,20 @@ export default function PaymentSuccess({
   cartItemIds,
 }: PaymentSuccessProps) {
   const removeItems = useCartStore((s) => s.removeItems);
+  const clearAll = useCartStore((s) => s.clearAll);
 
   useEffect(() => {
-    // 장바구니 경로: 주문 항목만 장바구니에서 제거
-    if (source === "cart" && cartItemIds?.length) {
+    // 장바구니 경로: 결제 완료 후 카트 항목 제거
+    // cartItemIds가 있으면 특정 항목만, 없으면 전체 클리어 (서버 success 페이지 경유 시)
+    if (source === "cart") {
       useCartStore.persist.rehydrate();
-      removeItems(cartItemIds);
+      if (cartItemIds?.length) {
+        removeItems(cartItemIds);
+      } else {
+        clearAll();
+      }
     }
-  }, [source, cartItemIds, removeItems]);
+  }, [source, cartItemIds, removeItems, clearAll]);
 
   return (
     <div className="p-4 max-w-full overflow-x-hidden">

@@ -1,9 +1,23 @@
 /**
  * 결제 실패·재시도 E2E 테스트 (T040)
  * Phase 6 — US3 실패 흐름 + 재시도
+ *
+ * NEXT_PUBLIC_FAKE_PG_SCENARIO 환경 변수 미설정 시 기본값이 "success"이므로
+ * CheckoutPage UI를 우회하고 API 직접 호출 + page.goto로 failure 시나리오를 테스트한다.
  */
 
-import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
+import { test, expect, type APIRequestContext } from "@playwright/test";
+
+// 사용하는 모든 라우트 사전 컴파일 (Windows dev 초기 로딩 대응)
+test.beforeAll(async ({ request }) => {
+  await Promise.allSettled([
+    request.get("/fake-pg"),
+    request.get("/payment/fail?orderId=warmup"),
+    request.get("/payment/success?paymentKey=x&orderId=warmup&amount=100"),
+    request.get("/api/orders/warmup/payment-attempt"), // 재시도 API 라우트 컴파일
+    request.get("/cart"),                              // 장바구니로 돌아가기 대상
+  ]);
+});
 
 type SeedProduct = {
   id: string;
@@ -20,33 +34,33 @@ async function getAvailableProduct(request: APIRequestContext): Promise<SeedProd
   return product;
 }
 
-async function setupCart(page: Page, product: SeedProduct) {
-  const item = {
-    id: `${product.id}-{}`,
-    productId: product.id,
-    productName: product.name,
-    productPrice: product.price,
-    selectedOptions: {},
-    quantity: 1,
-    thumbnailUrl: null,
+async function createOrder(request: APIRequestContext, product: SeedProduct) {
+  const res = await request.post("/api/orders", {
+    data: {
+      items: [
+        {
+          productId: product.id,
+          productName: product.name,
+          productPrice: product.price,
+          selectedOptions: {},
+          quantity: 1,
+        },
+      ],
+      shipping: {
+        name: "홍길동",
+        phone: "010-1234-5678",
+        address: "서울시 테스트구 123",
+      },
+      source: "cart",
+      totalAmount: product.price,
+    },
+  });
+  expect(res.status()).toBe(201);
+  return (await res.json()) as {
+    orderNumber: string;
+    idempotencyKey: string;
+    amount: number;
   };
-  await page.evaluate((cartItem) => {
-    sessionStorage.setItem(
-      "ai-cart-storage",
-      JSON.stringify({ state: { items: [cartItem] }, version: 0 })
-    );
-  }, item);
-}
-
-async function fillCheckout(page: Page) {
-  await page.getByLabel("이름").fill("홍길동");
-  await page.getByLabel("연락처").fill("010-1234-5678");
-  await page.getByLabel("배송지").fill("서울시 테스트구 테스트동 123");
-}
-
-function extractOrderNumber(text: string): string | null {
-  const match = text.match(/ORD-\d{8}-[A-Z0-9]{4}/);
-  return match ? match[0] : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -58,15 +72,18 @@ test("[US3] 결제 실패: failure 시나리오 → 실패 화면 + 다시 결�
   request,
 }) => {
   const product = await getAvailableProduct(request);
+  const { idempotencyKey, amount } = await createOrder(request, product);
 
-  await page.goto("/cart");
-  await setupCart(page, product);
-  await page.goto("/checkout?source=cart");
-  await fillCheckout(page);
+  const origin = "http://localhost:3000";
+  const params = new URLSearchParams({
+    orderId: idempotencyKey,
+    amount: String(amount),
+    successUrl: `${origin}/payment/success?paymentKey=fake_pk_${idempotencyKey}&orderId=${idempotencyKey}&amount=${amount}`,
+    failUrl: `${origin}/payment/fail?orderId=${idempotencyKey}&code=REJECT&message=테스트+실패`,
+    scenario: "failure",
+  });
 
-  await page.getByRole("button", { name: /결제/ }).click();
-
-  // fake-pg failure → /payment/fail
+  await page.goto(`/fake-pg?${params.toString()}`);
   await page.waitForURL(/payment\/fail/, { timeout: 15_000 });
 
   // 실패 화면
@@ -92,26 +109,28 @@ test("[US3] 재시도: 실패 후 재시도 → success → 최종 confirmed 1�
   request,
 }) => {
   const product = await getAvailableProduct(request);
+  const { orderNumber, idempotencyKey, amount } = await createOrder(request, product);
 
-  await page.goto("/cart");
-  await setupCart(page, product);
-  await page.goto("/checkout?source=cart");
-  await fillCheckout(page);
+  const origin = "http://localhost:3000";
+  const params = new URLSearchParams({
+    orderId: idempotencyKey,
+    amount: String(amount),
+    successUrl: `${origin}/payment/success?paymentKey=fake_pk_${idempotencyKey}&orderId=${idempotencyKey}&amount=${amount}`,
+    failUrl: `${origin}/payment/fail?orderId=${idempotencyKey}&code=REJECT&message=테스트+실패`,
+    scenario: "failure",
+  });
 
-  await page.getByRole("button", { name: /결제/ }).click();
+  await page.goto(`/fake-pg?${params.toString()}`);
   await page.waitForURL(/payment\/fail/, { timeout: 15_000 });
 
-  const bodyText = await page.locator("body").innerText();
-  const orderNumber = extractOrderNumber(bodyText);
-  expect(orderNumber).toBeTruthy();
-  if (!orderNumber) return;
+  await expect(page.getByText(/결제에 실패했습니다/)).toBeVisible({ timeout: 5_000 });
 
-  // 다시 결제하기 → success 흐름
+  // 다시 결제하기 → success 흐름 (NEXT_PUBLIC_FAKE_PG_SCENARIO ?? "success")
   await page.getByRole("button", { name: "다시 결제하기" }).click();
-  await page.waitForURL(/payment\/success|fake-pg/, { timeout: 10_000 });
+  await page.waitForURL(/payment\/success|fake-pg/, { timeout: 60_000 });
 
   if (page.url().includes("fake-pg")) {
-    await page.waitForURL(/payment\/success/, { timeout: 10_000 });
+    await page.waitForURL(/payment\/success/, { timeout: 60_000 });
   }
 
   await expect(page.getByText(/결제가 완료되었습니다/)).toBeVisible({ timeout: 10_000 });
@@ -129,15 +148,20 @@ test("[US3] 재시도: 실패 후 재시도 → success → 최종 confirmed 1�
 
 test("[US3] 장바구니로 돌아가기 링크 → /cart", async ({ page, request }) => {
   const product = await getAvailableProduct(request);
+  const { idempotencyKey, amount } = await createOrder(request, product);
 
-  await page.goto("/cart");
-  await setupCart(page, product);
-  await page.goto("/checkout?source=cart");
-  await fillCheckout(page);
+  const origin = "http://localhost:3000";
+  const params = new URLSearchParams({
+    orderId: idempotencyKey,
+    amount: String(amount),
+    successUrl: `${origin}/payment/success?paymentKey=fake_pk_${idempotencyKey}&orderId=${idempotencyKey}&amount=${amount}`,
+    failUrl: `${origin}/payment/fail?orderId=${idempotencyKey}&code=REJECT&message=테스트+실패`,
+    scenario: "failure",
+  });
 
-  await page.getByRole("button", { name: /결제/ }).click();
+  await page.goto(`/fake-pg?${params.toString()}`);
   await page.waitForURL(/payment\/fail/, { timeout: 15_000 });
 
   await page.getByRole("link", { name: "장바구니로 돌아가기" }).click();
-  await expect(page).toHaveURL("/cart");
+  await page.waitForURL("/cart", { timeout: 15_000 });
 });
