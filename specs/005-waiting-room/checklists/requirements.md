@@ -31,6 +31,7 @@
 
 ## Notes
 
-- All items pass. Spec is ready for `/speckit-clarify` or `/speckit-plan`.
+- All items pass. Spec is ready for `/speckit-plan`.
 - SC-001의 "50% 미만" 기준은 합리적 기본값으로 설정했다. 부하 테스트 결과에 따라 plan 단계에서 조정 가능하다.
 - FR-007·FR-008의 `Retry-After` 헤더 및 deduplication window는 구현 세부 사항이 아닌 동작 계약(behavioral contract)으로 기재했다.
+- Clarification session 2026-11-29: "입장 가능" 상태 신호 명확화 → `can_proceed` 불리언 + `AdmissionToken` + `next_poll_after_ms` 추가. FR-002·006·016·017·018과 Key Entities(QueuePosition·AdmissionToken), Edge Cases(2건), SC-007이 반영됐다.
