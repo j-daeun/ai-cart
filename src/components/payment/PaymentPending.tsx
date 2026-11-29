@@ -68,7 +68,7 @@ export default function PaymentPending({
 
       <Link
         href={`/orders/${orderNumber}`}
-        className="block text-center text-blue-600 underline text-sm"
+        className="block text-center text-blue-600 underline text-sm rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
       >
         주문 확인 페이지로 이동
       </Link>

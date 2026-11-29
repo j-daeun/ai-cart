@@ -93,7 +93,7 @@ export default function PaymentFailure({
         disabled={isRetrying}
         onClick={handleRetry}
         className={[
-          "w-full py-4 rounded font-semibold text-lg mb-3",
+          "w-full py-4 rounded font-semibold text-lg mb-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1",
           isRetrying
             ? "bg-gray-200 text-gray-400"
             : "bg-blue-600 text-white",
@@ -104,7 +104,7 @@ export default function PaymentFailure({
 
       <Link
         href="/cart"
-        className="block w-full text-center text-gray-500 py-3 text-sm"
+        className="block w-full text-center text-gray-500 py-3 text-sm rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
       >
         장바구니로 돌아가기
       </Link>

@@ -83,7 +83,7 @@ export default function ShippingForm({ onChange }: ShippingFormProps) {
           onChange={(e) => handleChange("name", e.target.value)}
           onBlur={(e) => handleBlur("name", e.target.value)}
           className={[
-            "w-full border rounded px-3 py-2",
+            "w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500",
             errors.name ? "border-red-500" : "border-gray-300",
           ].join(" ")}
         />
@@ -108,7 +108,7 @@ export default function ShippingForm({ onChange }: ShippingFormProps) {
           onChange={(e) => handleChange("phone", e.target.value)}
           onBlur={(e) => handleBlur("phone", e.target.value)}
           className={[
-            "w-full border rounded px-3 py-2",
+            "w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500",
             errors.phone ? "border-red-500" : "border-gray-300",
           ].join(" ")}
         />
@@ -132,7 +132,7 @@ export default function ShippingForm({ onChange }: ShippingFormProps) {
           onChange={(e) => handleChange("address", e.target.value)}
           onBlur={(e) => handleBlur("address", e.target.value)}
           className={[
-            "w-full border rounded px-3 py-2",
+            "w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500",
             errors.address ? "border-red-500" : "border-gray-300",
           ].join(" ")}
         />

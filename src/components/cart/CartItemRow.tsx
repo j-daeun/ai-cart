@@ -34,7 +34,7 @@ export default function CartItemRow({ item }: CartItemRowProps) {
           type="button"
           aria-label="수량 줄이기"
           onClick={() => updateQuantity(item.id, item.quantity - 1)}
-          className="w-8 h-8 border rounded flex items-center justify-center text-lg font-bold"
+          className="w-8 h-8 border rounded flex items-center justify-center text-lg font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
         >
           −
         </button>
@@ -43,7 +43,7 @@ export default function CartItemRow({ item }: CartItemRowProps) {
           type="button"
           aria-label="수량 늘리기"
           onClick={() => updateQuantity(item.id, item.quantity + 1)}
-          className="w-8 h-8 border rounded flex items-center justify-center text-lg font-bold"
+          className="w-8 h-8 border rounded flex items-center justify-center text-lg font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
         >
           +
         </button>
@@ -54,7 +54,7 @@ export default function CartItemRow({ item }: CartItemRowProps) {
         type="button"
         aria-label="장바구니에서 삭제"
         onClick={() => removeItem(item.id)}
-        className="shrink-0 text-gray-400 hover:text-red-500 px-2 py-1 text-sm"
+        className="shrink-0 text-gray-500 hover:text-red-500 px-2 py-1 text-sm rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
       >
         삭제
       </button>

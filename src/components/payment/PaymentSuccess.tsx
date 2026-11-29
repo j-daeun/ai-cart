@@ -69,13 +69,13 @@ export default function PaymentSuccess({
 
       <Link
         href={`/orders/${orderNumber}`}
-        className="block w-full text-center border border-blue-600 text-blue-600 py-3 rounded mb-3"
+        className="block w-full text-center border border-blue-600 text-blue-600 py-3 rounded mb-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1"
       >
         주문 확인하기
       </Link>
       <Link
         href="/"
-        className="block w-full text-center text-gray-500 py-3 text-sm"
+        className="block w-full text-center text-gray-500 py-3 text-sm rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
       >
         쇼핑 계속하기
       </Link>

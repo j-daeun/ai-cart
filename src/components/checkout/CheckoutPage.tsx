@@ -163,7 +163,7 @@ export default function CheckoutPage({ source, directItems }: CheckoutPageProps)
         aria-disabled={!canSubmit}
         onClick={handlePayment}
         className={[
-          "w-full py-4 rounded font-semibold text-lg",
+          "w-full py-4 rounded font-semibold text-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1",
           canSubmit
             ? "bg-blue-600 text-white"
             : "bg-gray-200 text-gray-400 cursor-not-allowed",

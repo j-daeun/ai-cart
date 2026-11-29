@@ -40,7 +40,7 @@ export default function CartPage() {
           <div className="mt-6">
             <Link
               href="/checkout?source=cart"
-              className="block w-full text-center bg-blue-600 text-white py-4 rounded font-semibold text-lg"
+              className="block w-full text-center bg-blue-600 text-white py-4 rounded font-semibold text-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
             >
               주문하기
             </Link>

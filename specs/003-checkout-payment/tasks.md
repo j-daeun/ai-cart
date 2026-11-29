@@ -111,7 +111,7 @@
 - [x] T038 [US3] 게스트 주문 확인 페이지 — `src/app/orders/[orderNumber]/page.tsx`: Server Component, `orderNumber`로 DB 조회, 최신 `payment_attempts`의 status가 `unknown`이면 `payment_key`로 `toss.getPaymentStatus` 직접 조회 → DB 업데이트, 최신 상태로 `PaymentResultView` 렌더 (캐시 없음, 매 방문 재조회)
 - [x] T039 [P] [US3] 결제 성공 E2E 테스트 — `tests/e2e/payment-success.spec.ts`: 장바구니 → 주문서 → fake-pg success → 성공 화면 → 주문 항목 장바구니 제거 확인
 - [x] T040 [P] [US3] 결제 실패·재시도 E2E 테스트 — `tests/e2e/payment-failure.spec.ts`: (1) failure → 실패 화면 + "다시 결제하기", (2) 재시도 → success → 최종 1건 확인, (3) "장바구니로 돌아가기" 링크
-- [ ] T041 [US3] Phase 3 장애 시나리오 E2E 통과 확인 — `npx playwright test tests/e2e/payment-fault-scenarios.spec.ts tests/e2e/payment-pending.spec.ts` 전부 통과 확인. 실패 항목은 원인 수정 후 재실행 (최대 3회)
+- [x] T041 [US3] Phase 3 장애 시나리오 E2E 통과 확인 — `npx playwright test tests/e2e/payment-fault-scenarios.spec.ts tests/e2e/payment-pending.spec.ts` 전부 통과 확인. 실패 항목은 원인 수정 후 재실행 (최대 3회)
 
 **Checkpoint**: 모든 E2E 통과 확인
 
@@ -123,10 +123,10 @@
 
 **Independent Test**: `tests/e2e/accessibility.spec.ts` 단독 실행
 
-- [ ] T042 [P] [US5] 키보드 탐색 완성 — `/cart`, `/checkout`, `/payment/success`, `/payment/fail`, `/orders/[orderNumber]` 각 화면: 모든 버튼·링크·입력 필드에 `tabIndex` 자연 순서, focus-visible 스타일 (Tailwind `focus-visible:ring-2`), Enter로 버튼 동작 확인
-- [ ] T043 [P] [US5] `role="status"` 적용 완성 — `src/components/payment/PaymentPending.tsx`: 전체 영역 `role="status" aria-live="polite" aria-atomic="true"`, `src/components/payment/PaymentFailure.tsx`: 실패 이유 영역 `role="status"`, 상태 변경 시 스크린리더 안내 확인
-- [ ] T044 [US5] 360px 레이아웃 가로 스크롤 없음 — `src/app/cart/page.tsx`, `src/app/checkout/page.tsx`, 결제 결과 컴포넌트들: Tailwind `max-w-full overflow-x-hidden`, 360px 화면 Chrome DevTools로 수동 확인 후 필요 시 클래스 조정
-- [ ] T045 [US5] axe 접근성 E2E 테스트 — `tests/e2e/accessibility.spec.ts`: `@axe-core/playwright`로 `/cart`, `/checkout`, `/payment/success` 각 화면 axe 검사, 위반 0건 assertion
+- [x] T042 [P] [US5] 키보드 탐색 완성 — `/cart`, `/checkout`, `/payment/success`, `/payment/fail`, `/orders/[orderNumber]` 각 화면: 모든 버튼·링크·입력 필드에 `tabIndex` 자연 순서, focus-visible 스타일 (Tailwind `focus-visible:ring-2`), Enter로 버튼 동작 확인
+- [x] T043 [P] [US5] `role="status"` 적용 완성 — `src/components/payment/PaymentPending.tsx`: 전체 영역 `role="status" aria-live="polite" aria-atomic="true"`, `src/components/payment/PaymentFailure.tsx`: 실패 이유 영역 `role="status"`, 상태 변경 시 스크린리더 안내 확인
+- [x] T044 [US5] 360px 레이아웃 가로 스크롤 없음 — `src/app/cart/page.tsx`, `src/app/checkout/page.tsx`, 결제 결과 컴포넌트들: Tailwind `max-w-full overflow-x-hidden`, 360px 화면 Chrome DevTools로 수동 확인 후 필요 시 클래스 조정
+- [x] T045 [US5] axe 접근성 E2E 테스트 — `tests/e2e/accessibility.spec.ts`: `@axe-core/playwright`로 `/cart`, `/checkout`, `/payment/success` 각 화면 axe 검사, 위반 0건 assertion
 
 **Checkpoint**: `tests/e2e/accessibility.spec.ts` 단독 통과
 
