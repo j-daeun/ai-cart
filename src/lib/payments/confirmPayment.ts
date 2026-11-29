@@ -57,7 +57,7 @@ export async function confirmPaymentAndUpdate(
 
   try {
     const outcome = isFake
-      ? await confirmFakePayment(idempotencyKey)
+      ? await confirmFakePayment(idempotencyKey, paymentKey)
       : await callTossConfirm(paymentKey, idempotencyKey, amount);
 
     if (outcome.success) {

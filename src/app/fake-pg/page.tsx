@@ -66,8 +66,17 @@ export default async function FakePgPage({ searchParams }: FakePgPageProps) {
     return <FakePgDelay successUrl={successRedirect} delayMs={ms} />;
   }
 
-  // success 또는 loss: 모두 successUrl로 즉시 리디렉션
-  // loss 시나리오는 confirm 단계에서 오류 주입 (fake.ts)
+  if (scenario === "loss") {
+    // loss 시나리오: successUrl로 리디렉션하지만 paymentKey에 loss_ 접두사 포함
+    // → confirm 단계에서 confirmFakePayment가 오류 감지 → unknown 상태
+    const lossUrl = new URL(successUrl, "http://localhost");
+    lossUrl.searchParams.set("paymentKey", `fake_pk_loss_${orderId}`);
+    lossUrl.searchParams.set("orderId", orderId);
+    lossUrl.searchParams.set("amount", amount);
+    redirect(lossUrl.pathname + lossUrl.search);
+  }
+
+  // success: 정상 리디렉션
   const successRedirect = buildSuccessUrl(successUrl, orderId, amount);
   redirect(successRedirect);
 }

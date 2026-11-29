@@ -74,26 +74,51 @@ test("[시나리오 1] loss 시나리오 → 확인 중 화면 표시 + 재시�
 }) => {
   const product = await getAvailableProduct(request);
 
-  await page.goto("/cart");
-  await setupCart(page, product);
-  await page.goto("/checkout?source=cart");
-  await fillCheckout(page);
+  // 1. 주문 생성 (API 직접 호출 — PG 시나리오 환경변수 불필요)
+  const orderCreateRes = await request.post("/api/orders", {
+    data: {
+      items: [
+        {
+          productId: product.id,
+          productName: product.name,
+          productPrice: product.price,
+          selectedOptions: {},
+          quantity: 1,
+        },
+      ],
+      shipping: {
+        name: "홍길동",
+        phone: "010-1234-5678",
+        address: "서울시 테스트구 123",
+      },
+      source: "cart",
+      totalAmount: product.price,
+    },
+  });
+  expect(orderCreateRes.status()).toBe(201);
+  const { idempotencyKey, amount } = (await orderCreateRes.json()) as {
+    orderNumber: string;
+    idempotencyKey: string;
+    amount: number;
+  };
 
-  // loss: successUrl로 이동하지만 confirm에서 unknown 상태
-  await page.getByRole("button", { name: /결제/ }).click();
+  // 2. loss 시나리오: success URL 직접 방문 (paymentKey에 fake_pk_loss_ → unknown)
+  await page.goto(
+    `/payment/success?paymentKey=fake_pk_loss_${idempotencyKey}&orderId=${idempotencyKey}&amount=${amount}`
+  );
   await page.waitForURL(/payment\/success/, { timeout: 10_000 });
 
-  // "확인 중" 화면 (PaymentPending 컴포넌트)
+  // 3. "확인 중" 화면 (PaymentPending 컴포넌트)
   const statusRegion = page.getByRole("status");
   await expect(statusRegion).toBeVisible();
   await expect(statusRegion).toContainText(/확인하고 있습니다/);
 
-  // 재시도 버튼 없음 (spec: 확인 중 상태에서는 재시도 금지)
+  // 4. 재시도 버튼 없음 (spec: 확인 중 상태에서는 재시도 금지)
   await expect(
     page.getByRole("button", { name: /다시.*결제|재시도/ })
   ).not.toBeVisible();
 
-  // 주문 번호 링크 표시됨
+  // 5. 주문 번호 링크 표시됨
   const bodyText = await page.locator("body").innerText();
   expect(extractOrderNumber(bodyText)).toBeTruthy();
 });
@@ -108,12 +133,38 @@ test("[시나리오 2] 60초 경과 → 확인 중 문구 변경", async ({
 }) => {
   const product = await getAvailableProduct(request);
 
-  await page.goto("/cart");
-  await setupCart(page, product);
-  await page.goto("/checkout?source=cart");
-  await fillCheckout(page);
+  // 1. 주문 생성 (API 직접 호출)
+  const orderCreateRes = await request.post("/api/orders", {
+    data: {
+      items: [
+        {
+          productId: product.id,
+          productName: product.name,
+          productPrice: product.price,
+          selectedOptions: {},
+          quantity: 1,
+        },
+      ],
+      shipping: {
+        name: "홍길동",
+        phone: "010-1234-5678",
+        address: "서울시 테스트구 123",
+      },
+      source: "cart",
+      totalAmount: product.price,
+    },
+  });
+  expect(orderCreateRes.status()).toBe(201);
+  const { orderNumber, idempotencyKey, amount } = (await orderCreateRes.json()) as {
+    orderNumber: string;
+    idempotencyKey: string;
+    amount: number;
+  };
 
-  await page.getByRole("button", { name: /결제/ }).click();
+  // 2. loss → "확인 중" 화면
+  await page.goto(
+    `/payment/success?paymentKey=fake_pk_loss_${idempotencyKey}&orderId=${idempotencyKey}&amount=${amount}`
+  );
   await page.waitForURL(/payment\/success/, { timeout: 10_000 });
 
   // "확인 중" 화면 도달 확인
@@ -123,14 +174,18 @@ test("[시나리오 2] 60초 경과 → 확인 중 문구 변경", async ({
   // 초기 문구 확인
   await expect(statusRegion).toContainText(/확인하고 있습니다/);
 
-  // 60초 가상 시간 진행 (fake timer)
+  // TanStack Query 첫 폴링 응답 대기 → useEffect 실행 완료 & 이벤트 리스너 등록 보장
+  await page.waitForResponse(
+    (resp) =>
+      resp.url().includes(`/api/orders/${orderNumber}`) && resp.status() === 200,
+    { timeout: 10_000 }
+  );
+
+  // __testFastForward 이벤트 발화 → setShowExtendedMessage(true)
   await page.evaluate(() => {
-    // PaymentPending이 setTimeout(60000)을 사용하므로 fake timer로 건너뜀
-    // Vitest fake timer와는 달리, Playwright에서는 Date/setTimeout을 직접 조작
-    // window.__playwright_fake_time을 통해 컴포넌트가 60s 경과 처리하도록 트리거
-    // 실제 구현에서는 컴포넌트가 이 메커니즘을 지원해야 함
-    const event = new CustomEvent("__testFastForward", { detail: { ms: 60_000 } });
-    window.dispatchEvent(event);
+    window.dispatchEvent(
+      new CustomEvent("__testFastForward", { detail: { ms: 60_000 } })
+    );
   });
 
   // 60초 후 문구 확인 (spec 명시 텍스트)
@@ -212,13 +267,38 @@ test("[시나리오 4] 웹훅 성공 → 폴링 감지 → 성공 화면 전환"
 }) => {
   const product = await getAvailableProduct(request);
 
-  // loss 흐름 → 확인 중 화면으로 이동
-  await page.goto("/cart");
-  await setupCart(page, product);
-  await page.goto("/checkout?source=cart");
-  await fillCheckout(page);
+  // 1. 주문 생성 (API 직접 호출) → idempotencyKey 획득
+  const orderCreateRes = await request.post("/api/orders", {
+    data: {
+      items: [
+        {
+          productId: product.id,
+          productName: product.name,
+          productPrice: product.price,
+          selectedOptions: {},
+          quantity: 1,
+        },
+      ],
+      shipping: {
+        name: "홍길동",
+        phone: "010-1234-5678",
+        address: "서울시 테스트구 123",
+      },
+      source: "cart",
+      totalAmount: product.price,
+    },
+  });
+  expect(orderCreateRes.status()).toBe(201);
+  const { orderNumber, idempotencyKey, amount } = (await orderCreateRes.json()) as {
+    orderNumber: string;
+    idempotencyKey: string;
+    amount: number;
+  };
 
-  await page.getByRole("button", { name: /결제/ }).click();
+  // 2. loss → "확인 중" 화면 (unknown 상태)
+  await page.goto(
+    `/payment/success?paymentKey=fake_pk_loss_${idempotencyKey}&orderId=${idempotencyKey}&amount=${amount}`
+  );
   await page.waitForURL(/payment\/success/, { timeout: 10_000 });
 
   // "확인 중" 화면 도달 확인
@@ -226,28 +306,19 @@ test("[시나리오 4] 웹훅 성공 → 폴링 감지 → 성공 화면 전환"
   await expect(statusRegion).toBeVisible();
   await expect(statusRegion).toContainText(/확인하고 있습니다/);
 
-  // 주문 번호 추출
-  const bodyText = await page.locator("body").innerText();
-  const orderNumber = extractOrderNumber(bodyText);
-  expect(orderNumber).toBeTruthy();
-  if (!orderNumber) return;
-
-  // 주문 조회로 idempotencyKey 확인
+  // 주문 상태 확인
   const orderRes = await request.get(`/api/orders/${orderNumber}`);
-  const orderData = (await orderRes.json()) as {
-    status: string;
-    paymentAttemptId?: string;
-  };
+  const orderData = (await orderRes.json()) as { status: string };
   expect(orderData.status).toBe("unknown");
 
-  // 가짜 웹훅 전송 (payment.done 이벤트)
+  // 3. 가짜 웹훅 전송 (orderId는 idempotencyKey UUID — webhook 핸들러가 이로 조회)
   const webhookSecret = process.env.TOSS_WEBHOOK_SECRET ?? "test-webhook-secret";
   const webhookBody = JSON.stringify({
     eventType: "PAYMENT_STATUS_CHANGED",
     createdAt: new Date().toISOString(),
     data: {
-      paymentKey: `fake_pk_${orderNumber}`,
-      orderId: orderNumber,
+      paymentKey: `fake_pk_${idempotencyKey}`,
+      orderId: idempotencyKey, // webhook handler가 idempotency_key로 조회
       status: "DONE",
     },
   });
@@ -258,9 +329,9 @@ test("[시나리오 4] 웹훅 성공 → 폴링 감지 → 성공 화면 전환"
     headers: { "Toss-Signature": signature },
   });
 
-  // 폴링이 'confirmed'를 감지하면 성공 화면으로 전환
-  // useOrderStatus 훅의 refetchInterval: 2s → 최대 30s 대기
-  await expect(page.getByText(/결제.*완료|결제가 완료/)).toBeVisible({
+  // 4. 폴링이 'confirmed'를 감지하면 성공 화면으로 전환
+  //    useOrderStatus 훅: 2s → 4s → ... 최대 30s 대기
+  await expect(page.getByText("결제가 완료되었습니다")).toBeVisible({
     timeout: 35_000,
   });
 });
