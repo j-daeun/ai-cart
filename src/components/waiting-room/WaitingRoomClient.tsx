@@ -135,12 +135,12 @@ export default function WaitingRoomClient({ returnTo }: Props) {
       {position !== null && estimatedWaitSecs !== null ? (
         <QueuePosition position={position} estimatedWaitSecs={estimatedWaitSecs} />
       ) : (
-        <p className="text-gray-500 text-sm" aria-live="polite">
+        <p className="text-gray-600 text-sm" aria-live="polite">
           대기열에 등록 중...
         </p>
       )}
 
-      <p className="mt-6 text-xs text-gray-400 text-center max-w-xs">
+      <p className="mt-6 text-xs text-gray-600 text-center max-w-xs">
         새로고침해도 순번이 유지됩니다
       </p>
 

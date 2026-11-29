@@ -22,7 +22,7 @@ export default function QueuePosition({ position, estimatedWaitSecs }: Props) {
       <p className="text-4xl font-bold text-gray-800" aria-label={`현재 대기 순번 ${position}번`}>
         {position}번
       </p>
-      <p className="mt-2 text-sm text-gray-500">
+      <p className="mt-2 text-sm text-gray-600">
         {estimatedWaitSecs < 60
           ? `약 ${estimatedWaitSecs}초 남았습니다`
           : `약 ${waitMin}분 남았습니다`}
