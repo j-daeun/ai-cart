@@ -84,7 +84,8 @@ test("[US3] 결제 실패: failure 시나리오 → 실패 화면 + 다시 결�
   });
 
   await page.goto(`/fake-pg?${params.toString()}`);
-  await page.waitForURL(/payment\/fail/, { timeout: 15_000 });
+  // CI 로컬 Supabase 이미지 504 타임아웃이 'load' 이벤트를 차단하므로 domcontentloaded 사용
+  await page.waitForURL(/payment\/fail/, { timeout: 30_000, waitUntil: "domcontentloaded" });
 
   // 실패 화면
   await expect(page.getByText(/결제에 실패했습니다/)).toBeVisible({ timeout: 5_000 });
@@ -121,7 +122,7 @@ test("[US3] 재시도: 실패 후 재시도 → success → 최종 confirmed 1�
   });
 
   await page.goto(`/fake-pg?${params.toString()}`);
-  await page.waitForURL(/payment\/fail/, { timeout: 15_000 });
+  await page.waitForURL(/payment\/fail/, { timeout: 30_000, waitUntil: "domcontentloaded" });
 
   await expect(page.getByText(/결제에 실패했습니다/)).toBeVisible({ timeout: 5_000 });
 
@@ -160,8 +161,8 @@ test("[US3] 장바구니로 돌아가기 링크 → /cart", async ({ page, reque
   });
 
   await page.goto(`/fake-pg?${params.toString()}`);
-  await page.waitForURL(/payment\/fail/, { timeout: 15_000 });
+  await page.waitForURL(/payment\/fail/, { timeout: 30_000, waitUntil: "domcontentloaded" });
 
   await page.getByRole("link", { name: "장바구니로 돌아가기" }).click();
-  await page.waitForURL("/cart", { timeout: 15_000 });
+  await page.waitForURL("/cart", { timeout: 30_000, waitUntil: "domcontentloaded" });
 });

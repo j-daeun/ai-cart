@@ -306,10 +306,12 @@ test("[시나리오 4] 웹훅 성공 → 폴링 감지 → 성공 화면 전환"
   };
 
   // 2. loss → "확인 중" 화면 (unknown 상태)
+  // waitUntil: 'domcontentloaded' — CI 로컬 Supabase 이미지 504 타임아웃이 'load' 이벤트를 차단하므로
   await page.goto(
-    `/payment/success?paymentKey=fake_pk_loss_${idempotencyKey}&orderId=${idempotencyKey}&amount=${amount}`
+    `/payment/success?paymentKey=fake_pk_loss_${idempotencyKey}&orderId=${idempotencyKey}&amount=${amount}`,
+    { waitUntil: "domcontentloaded" }
   );
-  await page.waitForURL(/payment\/success/, { timeout: 10_000 });
+  await page.waitForURL(/payment\/success/, { timeout: 20_000, waitUntil: "domcontentloaded" });
 
   // "확인 중" 화면 도달 확인
   const statusRegion = page.getByRole("status");
@@ -340,9 +342,9 @@ test("[시나리오 4] 웹훅 성공 → 폴링 감지 → 성공 화면 전환"
   });
 
   // 4. 폴링이 'confirmed'를 감지하면 성공 화면으로 전환
-  //    useOrderStatus 훅: 2s → 4s → ... 최대 30s 대기
+  //    useOrderStatus 훅: 2s → 4s → ... CI 환경 Supabase 지연 고려 최대 60s 대기
   await expect(page.getByText("결제가 완료되었습니다")).toBeVisible({
-    timeout: 35_000,
+    timeout: 60_000,
   });
 });
 

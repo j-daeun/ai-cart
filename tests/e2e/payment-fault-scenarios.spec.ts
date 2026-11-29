@@ -194,7 +194,8 @@ test("[시나리오 2] 새로고침: delay 중 refresh → 주문 상태 이어�
   await expect(page).toHaveURL(/fake-pg/);
 
   // 최종 성공 화면 도달 (delay 3초 후 window.location.href 실행)
-  await page.waitForURL(/payment\/(success|fail)|orders\//, { timeout: 15_000 });
+  // CI 로컬 Supabase 이미지 504 타임아웃이 'load' 이벤트를 차단하므로 domcontentloaded 사용
+  await page.waitForURL(/payment\/(success|fail)|orders\//, { timeout: 30_000, waitUntil: "domcontentloaded" });
 
   // 주문 번호가 표시됨 (ORD- 패턴)
   const bodyText = await page.locator("body").innerText();

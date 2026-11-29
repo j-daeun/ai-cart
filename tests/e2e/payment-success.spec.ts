@@ -60,21 +60,24 @@ test("[US3] 결제 성공: 장바구니 → 성공 화면 → 주문 항목 장�
   page,
   request,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const product = await getAvailableProduct(request);
 
   await page.goto("/cart");
   const cartItemId = await setupCart(page, product);
-  await page.goto("/checkout?source=cart");
+  // waitUntil: 'domcontentloaded' — CI 로컬 Supabase 이미지 504 타임아웃이 'load' 이벤트를 차단하므로
+  await page.goto("/checkout?source=cart", { waitUntil: "domcontentloaded" });
 
   await fillCheckout(page);
 
   const payBtn = page.getByRole("button", { name: /결제/ });
-  await expect(payBtn).toBeEnabled({ timeout: 3_000 });
+  // CI 환경에서 React 하이드레이션 완료까지 여유 확보
+  await expect(payBtn).toBeEnabled({ timeout: 10_000 });
   await payBtn.click();
 
-  // fake-pg success → /payment/success (첫 컴파일 시 60s 이상 소요 가능)
-  await page.waitForURL(/payment\/success/, { timeout: 90_000 });
+  // fake-pg success → /payment/success
+  // waitUntil: 'domcontentloaded' — 성공 화면의 상품 썸네일 504 타임아웃이 'load' 이벤트를 차단하므로
+  await page.waitForURL(/payment\/success/, { timeout: 90_000, waitUntil: "domcontentloaded" });
 
   // 성공 화면: "결제가 완료되었습니다" + 주문 번호
   await expect(page.getByText(/결제가 완료되었습니다/)).toBeVisible({ timeout: 10_000 });
