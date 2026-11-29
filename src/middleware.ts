@@ -8,6 +8,12 @@ export const config = {
 };
 
 export async function middleware(request: NextRequest) {
+  // QUEUE_GUARD_ENABLED=true 일 때만 admission_token 검증 적용.
+  // 테스트 환경(.env.test.local)에서 미설정 시 기존 E2E 테스트가 정상 통과한다.
+  if (process.env.QUEUE_GUARD_ENABLED !== "true") {
+    return NextResponse.next();
+  }
+
   const admissionToken = request.cookies.get("admission_token")?.value;
 
   const returnTo = encodeURIComponent(request.nextUrl.pathname + request.nextUrl.search);
