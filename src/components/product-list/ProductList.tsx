@@ -46,6 +46,7 @@ export default function ProductList({
     hasNextPage,
     isFetchingNextPage,
     isError,
+    isRefetchError,
     refetch,
   } = useInfiniteQuery<ProductsPage, Error>({
     queryKey: ["products"],
@@ -191,8 +192,10 @@ export default function ProductList({
         </div>
       )}
 
-      {/* 오류 — FR-005 */}
-      {isError && !isFetchingNextPage && (
+      {/* 오류 — FR-005
+          isRefetchError: staleTime=0 background refetch 실패 시 (기존 데이터 유지)
+          isError: 초기 로딩 실패 또는 fetchNextPage 실패 시 */}
+      {(isError || isRefetchError) && !isFetchingNextPage && (
         <ErrorRetry onRetry={() => void refetch()} />
       )}
 
