@@ -187,8 +187,9 @@ test("[시나리오 2] 새로고침: delay 중 refresh → 주문 상태 이어�
   // fake-pg 화면 확인 (delay 중이므로 아직 payment/success로 이동 안 됨)
   await expect(page).toHaveURL(/fake-pg/);
 
-  // delay 중 새로고침 (domcontentloaded — script 실행 전 반환)
-  await page.reload({ waitUntil: "domcontentloaded" });
+  // delay 중 새로고침. 'commit' = HTTP 응답 헤더 수신 즉시 반환하여
+  // 새 페이지의 <script>setTimeout이 실행되기 전에 URL 확인 가능
+  await page.reload({ waitUntil: "commit" });
 
   // 새로고침 후에도 fake-pg 화면이 다시 렌더 (delay 재시작)
   await expect(page).toHaveURL(/fake-pg/);
