@@ -4,6 +4,7 @@ import type {
   ProductListItem,
   ProductsPage,
   ProductDetail,
+  DetailImageChunk,
   OptionGroup,
   OptionValue,
   StockEntry,
@@ -85,8 +86,8 @@ export async function fetchProductDetail(productId: string): Promise<ProductDeta
       id,
       name,
       price,
+      active_upload_id,
       thumbnail:images!thumbnail_image_id(public_url),
-      detail:images!detail_image_id(public_url),
       option_groups(
         id,
         name,
@@ -173,16 +174,61 @@ export async function fetchProductDetail(productId: string): Promise<ProductDeta
   const thumbnailRow = Array.isArray(data.thumbnail)
     ? data.thumbnail[0]
     : data.thumbnail;
-  const detailRow = Array.isArray(data.detail) ? data.detail[0] : data.detail;
+
+  // S4: active_upload_id가 있으면 image_chunks 조회, 없으면 빈 배열
+  const activeUploadId = data.active_upload_id as string | null;
+  let detailChunks: DetailImageChunk[] = [];
+
+  if (activeUploadId) {
+    const { data: chunks } = await supabase
+      .from("image_chunks")
+      .select("sequence, width, height, public_url")
+      .eq("product_id", productId)
+      .eq("upload_id", activeUploadId)
+      .order("sequence", { ascending: true });
+
+    detailChunks = (chunks ?? []).map(
+      (c: { sequence: number; width: number; height: number; public_url: string }) => ({
+        sequence: c.sequence,
+        width: c.width,
+        height: c.height,
+        url: c.public_url,
+      })
+    );
+  }
 
   return {
     id: data.id as string,
     name: data.name as string,
     price: data.price as number,
     thumbnailUrl: (thumbnailRow as { public_url: string } | null)?.public_url ?? "",
-    detailImageUrl:
-      (detailRow as { public_url: string } | null)?.public_url ?? null,
+    detailChunks,
     optionGroups,
     stocks,
+  };
+}
+
+/** S4: 셀러 업로드 화면에서 상품명·대표 이미지 조회 (fetchProductDetail 경량 버전) */
+export async function fetchProductForUpload(
+  productId: string
+): Promise<{ id: string; name: string; thumbnailUrl: string } | null> {
+  const supabase = await createServerSupabaseClient();
+
+  const { data, error } = await supabase
+    .from("products")
+    .select("id, name, thumbnail:images!thumbnail_image_id(public_url)")
+    .eq("id", productId)
+    .single();
+
+  if (error || !data) {
+    return null;
+  }
+
+  const thumbnailRow = Array.isArray(data.thumbnail) ? data.thumbnail[0] : data.thumbnail;
+
+  return {
+    id: data.id as string,
+    name: data.name as string,
+    thumbnailUrl: (thumbnailRow as { public_url: string } | null)?.public_url ?? "",
   };
 }
