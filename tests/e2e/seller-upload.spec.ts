@@ -90,11 +90,11 @@ test.describe("[US2] 셀러 업로드 화면", () => {
     await page.goto(
       `/seller/products/not-a-uuid/detail-image?token=${TOKEN}`
     );
-    // Next.js notFound() → 404 화면
+    // Next.js notFound() → 커스텀 not-found 페이지
     await expect(page).toHaveURL(/seller\/products\/not-a-uuid/);
-    // 404 응답 확인 (title이나 오류 텍스트로)
-    const title = await page.title();
-    expect(title.toLowerCase()).toMatch(/404|not found/i);
+    await expect(
+      page.getByRole("heading", { name: "페이지를 찾을 수 없습니다" })
+    ).toBeVisible();
   });
 
   test("(3) 잘못된 토큰 → 404", async ({ page }) => {
@@ -102,8 +102,10 @@ test.describe("[US2] 셀러 업로드 화면", () => {
     await page.goto(
       `/seller/products/${testProductId}/detail-image?token=wrong-token`
     );
-    const title = await page.title();
-    expect(title.toLowerCase()).toMatch(/404|not found/i);
+    // Next.js notFound() → 커스텀 not-found 페이지
+    await expect(
+      page.getByRole("heading", { name: "페이지를 찾을 수 없습니다" })
+    ).toBeVisible();
   });
 
   test("(4) 정상 접근 — 상품명·대표 이미지 표시, 파일 선택 UI 존재 (FR-009·FR-010)", async ({
