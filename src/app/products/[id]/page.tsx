@@ -1,5 +1,6 @@
 import { fetchProductDetail } from "@/lib/products/queries";
 import ProductDetailInteractive from "@/components/product-detail/ProductDetailInteractive";
+import DetailImageChunks from "@/components/product-detail/DetailImageChunks";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -47,14 +48,8 @@ export default async function ProductDetailPage({ params }: Props) {
         thumbnailUrl={product.thumbnailUrl}
       />
 
-      {/* 긴 상세 이미지 — detailImageUrl이 없으면 렌더링 안 함 (FR-002) */}
-      {product.detailImageUrl && (
-        <img
-          src={product.detailImageUrl}
-          alt={`${product.name} 상세 이미지`}
-          className="w-full h-auto"
-        />
-      )}
+      {/* 분할 상세 이미지 — 조각이 없으면 렌더링 안 함 (FR-007, S4) */}
+      <DetailImageChunks chunks={product.detailChunks} productName={product.name} />
     </div>
   );
 }
