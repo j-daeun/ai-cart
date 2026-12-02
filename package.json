@@ -18,6 +18,7 @@
     "seed:local": "dotenv -e .env.test.local -- tsx scripts/seed.ts",
     "seed:verify": "dotenv -e .env.local -- tsx scripts/seed-verify.ts",
     "seed:verify:local": "dotenv -e .env.test.local -- tsx scripts/seed-verify.ts",
+    "seed:convert:local": "dotenv -e .env.test.local -- tsx scripts/convert-seed-detail.ts",
     "measure": "dotenv -e .env.local -- tsx scripts/measure.ts",
     "measure:compare": "dotenv -e .env.local -- tsx scripts/measure.ts compare"
   },
