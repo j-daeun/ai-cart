@@ -83,7 +83,7 @@ test.describe("[US2] 셀러 업로드 화면", () => {
       `/seller/products/00000000-0000-0000-0000-000000000000/detail-image?token=${TOKEN}`
     );
     await expect(page.getByText("상품을 찾을 수 없습니다")).toBeVisible();
-    await expect(page.getByRole("link", { name: /홈/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: "홈으로 돌아가기" })).toBeVisible();
   });
 
   test("(2) 잘못된 형식 productId → 404", async ({ page }) => {
