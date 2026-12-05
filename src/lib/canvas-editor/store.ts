@@ -1,0 +1,277 @@
+// Zustand editor store (data-model.md §5)
+import { create } from 'zustand'
+import {
+  CANVAS_INITIAL_HEIGHT,
+  ELEMENT_MIN_SIZE,
+  HISTORY_MAX_STEPS,
+} from './constants'
+import { pushHistory, undo, redo } from './history'
+import { removeImage } from './imageStore'
+import type {
+  CanvasElement,
+  CanvasSnapshot,
+  ExportSession,
+  ExportStage,
+  ExportFailureType,
+} from './types'
+
+interface HistoryState {
+  past: CanvasSnapshot[]
+  future: CanvasSnapshot[]
+}
+
+export interface EditorState {
+  // Current canvas
+  elements: CanvasElement[]
+  canvasHeight: number
+
+  // Selection
+  selectedId: string | null
+
+  // Dirty flag (leave warning)
+  isDirty: boolean
+
+  // History
+  history: HistoryState
+
+  // Export
+  exportSession: ExportSession | null
+}
+
+interface EditorActions {
+  // History helpers
+  _pushHistory: () => void
+
+  // Element actions
+  addElement: (element: CanvasElement) => void
+  updateElement: (id: string, updates: Partial<CanvasElement>) => void
+  deleteElement: (id: string) => void
+
+  // Selection
+  setSelectedId: (id: string | null) => void
+
+  // Canvas height
+  setCanvasHeight: (height: number) => void
+
+  // Z-order
+  bringForward: (id: string) => void
+  sendBackward: (id: string) => void
+  bringToFront: (id: string) => void
+  sendToBack: (id: string) => void
+
+  // Undo/redo
+  undo: () => void
+  redo: () => void
+  canUndo: () => boolean
+  canRedo: () => boolean
+
+  // Export session
+  setExportSession: (session: ExportSession | null) => void
+  updateExportStage: (
+    stage: ExportStage,
+    extras?: {
+      pngBlob?: Blob | null
+      uploadId?: string | null
+      failureType?: ExportFailureType | null
+      errorHint?: string | null
+    },
+  ) => void
+
+  // Dirty
+  clearDirty: () => void
+
+  // Reset store
+  reset: () => void
+}
+
+const initialHistory: HistoryState = { past: [], future: [] }
+
+function currentSnapshot(state: Pick<EditorState, 'elements' | 'canvasHeight'>): CanvasSnapshot {
+  return {
+    elements: state.elements.map((e) => ({ ...e })),
+    canvasHeight: state.canvasHeight,
+  }
+}
+
+export const useEditorStore = create<EditorState & EditorActions>((set, get) => ({
+  elements: [],
+  canvasHeight: CANVAS_INITIAL_HEIGHT,
+  selectedId: null,
+  isDirty: false,
+  history: initialHistory,
+  exportSession: null,
+
+  _pushHistory() {
+    // Called BEFORE applying changes: captures current state into past
+    const state = get()
+    const snap = currentSnapshot(state)
+    const newHistory = pushHistory(state.history, snap, snap)
+    set({ history: newHistory })
+  },
+
+  addElement(element) {
+    const state = get()
+    const snap = currentSnapshot(state)
+    const newHistory = pushHistory(state.history, snap, snap)
+    set({
+      elements: [...state.elements, element],
+      history: newHistory,
+      isDirty: true,
+      selectedId: element.id,
+    })
+  },
+
+  updateElement(id, updates) {
+    set((state) => ({
+      elements: state.elements.map((el) =>
+        el.id === id ? ({ ...el, ...updates } as CanvasElement) : el,
+      ),
+    }))
+  },
+
+  deleteElement(id) {
+    const state = get()
+    const snap = currentSnapshot(state)
+    const newHistory = pushHistory(state.history, snap, snap)
+    const element = state.elements.find((e) => e.id === id)
+    if (element?.type === 'image') {
+      removeImage(element.imageId)
+    }
+    set({
+      elements: state.elements.filter((e) => e.id !== id),
+      selectedId: state.selectedId === id ? null : state.selectedId,
+      history: newHistory,
+      isDirty: true,
+    })
+  },
+
+  setSelectedId(id) {
+    set({ selectedId: id })
+  },
+
+  setCanvasHeight(height) {
+    const state = get()
+    const snap = currentSnapshot(state)
+    const newHistory = pushHistory(state.history, snap, snap)
+    set({ canvasHeight: height, history: newHistory, isDirty: true })
+  },
+
+  bringForward(id) {
+    const state = get()
+    const snap = currentSnapshot(state)
+    const newHistory = pushHistory(state.history, snap, snap)
+    const sorted = [...state.elements].sort((a, b) => a.zIndex - b.zIndex)
+    const idx = sorted.findIndex((e) => e.id === id)
+    if (idx === -1 || idx === sorted.length - 1) return
+    const above = sorted[idx + 1]
+    const updated = state.elements.map((e) => {
+      if (e.id === id) return { ...e, zIndex: above.zIndex }
+      if (e.id === above.id) return { ...e, zIndex: sorted[idx].zIndex }
+      return e
+    })
+    set({ elements: updated as CanvasElement[], history: newHistory, isDirty: true })
+  },
+
+  sendBackward(id) {
+    const state = get()
+    const snap = currentSnapshot(state)
+    const newHistory = pushHistory(state.history, snap, snap)
+    const sorted = [...state.elements].sort((a, b) => a.zIndex - b.zIndex)
+    const idx = sorted.findIndex((e) => e.id === id)
+    if (idx === -1 || idx === 0) return
+    const below = sorted[idx - 1]
+    const updated = state.elements.map((e) => {
+      if (e.id === id) return { ...e, zIndex: below.zIndex }
+      if (e.id === below.id) return { ...e, zIndex: sorted[idx].zIndex }
+      return e
+    })
+    set({ elements: updated as CanvasElement[], history: newHistory, isDirty: true })
+  },
+
+  bringToFront(id) {
+    const state = get()
+    const snap = currentSnapshot(state)
+    const newHistory = pushHistory(state.history, snap, snap)
+    const maxZ = Math.max(...state.elements.map((e) => e.zIndex), 0)
+    const updated = state.elements.map((e) =>
+      e.id === id ? { ...e, zIndex: maxZ + 1 } : e,
+    )
+    set({ elements: updated as CanvasElement[], history: newHistory, isDirty: true })
+  },
+
+  sendToBack(id) {
+    const state = get()
+    const snap = currentSnapshot(state)
+    const newHistory = pushHistory(state.history, snap, snap)
+    const minZ = Math.min(...state.elements.map((e) => e.zIndex), 0)
+    const updated = state.elements.map((e) =>
+      e.id === id ? { ...e, zIndex: minZ - 1 } : e,
+    )
+    set({ elements: updated as CanvasElement[], history: newHistory, isDirty: true })
+  },
+
+  undo() {
+    const state = get()
+    const snap = currentSnapshot(state)
+    const result = undo(state.history, snap)
+    if (!result) return
+    set({
+      elements: result.snapshot.elements,
+      canvasHeight: result.snapshot.canvasHeight,
+      history: result.history,
+    })
+  },
+
+  redo() {
+    const state = get()
+    const snap = currentSnapshot(state)
+    const result = redo(state.history, snap)
+    if (!result) return
+    set({
+      elements: result.snapshot.elements,
+      canvasHeight: result.snapshot.canvasHeight,
+      history: result.history,
+    })
+  },
+
+  canUndo() {
+    return get().history.past.length > 0
+  },
+
+  canRedo() {
+    return get().history.future.length > 0
+  },
+
+  setExportSession(session) {
+    set({ exportSession: session })
+  },
+
+  updateExportStage(stage, extras) {
+    set((state) => ({
+      exportSession: state.exportSession
+        ? { ...state.exportSession, stage, ...extras }
+        : null,
+    }))
+  },
+
+  clearDirty() {
+    set({ isDirty: false })
+  },
+
+  reset() {
+    set({
+      elements: [],
+      canvasHeight: CANVAS_INITIAL_HEIGHT,
+      selectedId: null,
+      isDirty: false,
+      history: initialHistory,
+      exportSession: null,
+    })
+  },
+}))
+
+/** Derived: is editor locked (export in progress) */
+export function isEditorLocked(exportSession: ExportSession | null): boolean {
+  if (!exportSession) return false
+  return exportSession.stage !== 'done' && exportSession.stage !== 'failed'
+}
