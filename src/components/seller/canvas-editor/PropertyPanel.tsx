@@ -24,11 +24,13 @@ export default function PropertyPanel({ element, onUpdate }: Props) {
     return <RectPanel element={element} onUpdate={onUpdate} />;
   }
 
-  // Image elements have no editable properties in this panel
   return (
-    <div style={{ padding: 16, minWidth: 200 }}>
-      <p className="text-sm text-gray-500">이미지 요소는 편집할 속성이 없습니다.</p>
-    </div>
+    <aside style={panelStyle}>
+      <PanelHeader>이미지</PanelHeader>
+      <div style={{ padding: "12px 16px" }}>
+        <p className="text-xs text-slate-400">편집할 속성이 없습니다.</p>
+      </div>
+    </aside>
   );
 }
 
@@ -50,84 +52,72 @@ function TextPanel({
   }, [element.id, element.content, element.fontSize, element.color]);
 
   function commitContent() {
-    if (content !== element.content) {
-      onUpdate({ content });
-    }
+    if (content !== element.content) onUpdate({ content });
   }
 
   function commitFontSize() {
     const n = parseInt(fontSize, 10);
-    if (!isNaN(n) && n > 0 && n !== element.fontSize) {
-      onUpdate({ fontSize: n });
-    }
+    if (!isNaN(n) && n > 0 && n !== element.fontSize) onUpdate({ fontSize: n });
   }
 
   function commitColor(val: string) {
-    if (val !== element.color) {
-      onUpdate({ color: val });
-    }
+    if (val !== element.color) onUpdate({ color: val });
   }
 
   return (
-    <div
-      style={{ padding: 16, minWidth: 200, borderLeft: "1px solid #e5e7eb" }}
-    >
-      <h3 className="text-sm font-semibold mb-3">텍스트 속성</h3>
+    <aside style={panelStyle}>
+      <PanelHeader>텍스트</PanelHeader>
 
-      <div className="mb-3">
-        <label htmlFor="text-content" className="block text-xs text-gray-600 mb-1">
-          내용
-        </label>
-        <textarea
-          id="text-content"
-          value={content}
-          rows={3}
-          onChange={(e) => setContent(e.target.value)}
-          onBlur={commitContent}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.currentTarget.blur();
-            }
-          }}
-          className="w-full border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-500"
-        />
-      </div>
-
-      <div className="mb-3">
-        <label htmlFor="text-fontsize" className="block text-xs text-gray-600 mb-1">
-          글자 크기 (px)
-        </label>
-        <input
-          id="text-fontsize"
-          type="number"
-          min={1}
-          value={fontSize}
-          onChange={(e) => setFontSize(e.target.value)}
-          onBlur={commitFontSize}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
-          }}
-          className="w-full border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-500"
-        />
-      </div>
-
-      <div className="mb-3">
-        <label htmlFor="text-color" className="block text-xs text-gray-600 mb-1">
-          색상
-        </label>
-        <div className="flex items-center gap-2">
-          <input
-            id="text-color"
-            type="color"
-            value={color}
-            onChange={(e) => setColor(e.target.value)}
-            onBlur={() => commitColor(color)}
-            className="w-10 h-8 border border-gray-300 rounded cursor-pointer"
+      <div style={fieldGroupStyle}>
+        <Field label="내용">
+          <textarea
+            id="text-content"
+            value={content}
+            rows={3}
+            onChange={(e) => setContent(e.target.value)}
+            onBlur={commitContent}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) e.currentTarget.blur();
+            }}
+            style={textareaStyle}
           />
-          <span className="text-sm font-mono text-gray-500">{color}</span>
-        </div>
+        </Field>
+
+        <Field label="글자 크기 (px)">
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <input
+              id="text-fontsize"
+              type="number"
+              min={1}
+              value={fontSize}
+              onChange={(e) => setFontSize(e.target.value)}
+              onBlur={commitFontSize}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+              }}
+              style={{ ...inputStyle, width: 72 }}
+            />
+            <span style={{ fontSize: 11, color: "#94a3b8" }}>px</span>
+          </div>
+        </Field>
+
+        <Field label="색상">
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <input
+              id="text-color"
+              type="color"
+              value={color}
+              onChange={(e) => setColor(e.target.value)}
+              onBlur={() => commitColor(color)}
+              style={colorInputStyle}
+            />
+            <span style={{ fontSize: 12, fontFamily: "monospace", color: "#475569" }}>
+              {color.toUpperCase()}
+            </span>
+          </div>
+        </Field>
       </div>
-    </div>
+    </aside>
   );
 }
 
@@ -145,33 +135,119 @@ function RectPanel({
   }, [element.id, element.color]);
 
   function commitColor(val: string) {
-    if (val !== element.color) {
-      onUpdate({ color: val });
-    }
+    if (val !== element.color) onUpdate({ color: val });
   }
 
   return (
-    <div
-      style={{ padding: 16, minWidth: 200, borderLeft: "1px solid #e5e7eb" }}
-    >
-      <h3 className="text-sm font-semibold mb-3">사각형 속성</h3>
+    <aside style={panelStyle}>
+      <PanelHeader>사각형</PanelHeader>
 
-      <div className="mb-3">
-        <label htmlFor="rect-color" className="block text-xs text-gray-600 mb-1">
-          색상
-        </label>
-        <div className="flex items-center gap-2">
-          <input
-            id="rect-color"
-            type="color"
-            value={color}
-            onChange={(e) => setColor(e.target.value)}
-            onBlur={() => commitColor(color)}
-            className="w-10 h-8 border border-gray-300 rounded cursor-pointer"
-          />
-          <span className="text-sm font-mono text-gray-500">{color}</span>
-        </div>
+      <div style={fieldGroupStyle}>
+        <Field label="채우기 색상">
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <input
+              id="rect-color"
+              type="color"
+              value={color}
+              onChange={(e) => setColor(e.target.value)}
+              onBlur={() => commitColor(color)}
+              style={colorInputStyle}
+            />
+            <span style={{ fontSize: 12, fontFamily: "monospace", color: "#475569" }}>
+              {color.toUpperCase()}
+            </span>
+          </div>
+        </Field>
       </div>
+    </aside>
+  );
+}
+
+function PanelHeader({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      style={{
+        padding: "10px 16px",
+        borderBottom: "1px solid #f1f5f9",
+        display: "flex",
+        alignItems: "center",
+        gap: 6,
+      }}
+    >
+      <span
+        style={{
+          width: 3,
+          height: 14,
+          borderRadius: 2,
+          background: "#6366f1",
+          display: "inline-block",
+          flexShrink: 0,
+        }}
+      />
+      <span style={{ fontSize: 12, fontWeight: 600, color: "#1e293b" }}>{children} 속성</span>
     </div>
   );
 }
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+      <label style={{ fontSize: 11, fontWeight: 500, color: "#64748b", letterSpacing: "0.02em" }}>
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+// ── Shared styles ─────────────────────────────────────────────
+
+const panelStyle: React.CSSProperties = {
+  width: 220,
+  borderLeft: "1px solid #e2e8f0",
+  background: "#ffffff",
+  display: "flex",
+  flexDirection: "column",
+  flexShrink: 0,
+};
+
+const fieldGroupStyle: React.CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 16,
+  padding: "14px 16px",
+};
+
+const inputStyle: React.CSSProperties = {
+  height: 30,
+  padding: "0 8px",
+  fontSize: 13,
+  color: "#1e293b",
+  background: "#f8fafc",
+  border: "1px solid #e2e8f0",
+  borderRadius: 5,
+  outline: "none",
+};
+
+const textareaStyle: React.CSSProperties = {
+  width: "100%",
+  padding: "6px 8px",
+  fontSize: 13,
+  color: "#1e293b",
+  background: "#f8fafc",
+  border: "1px solid #e2e8f0",
+  borderRadius: 5,
+  outline: "none",
+  resize: "vertical",
+  lineHeight: 1.5,
+};
+
+const colorInputStyle: React.CSSProperties = {
+  width: 32,
+  height: 32,
+  padding: 2,
+  border: "1px solid #e2e8f0",
+  borderRadius: 6,
+  cursor: "pointer",
+  background: "white",
+};

@@ -107,7 +107,7 @@ export default function KonvaStage({
       width={CANVAS_WIDTH}
       height={canvasHeight}
       listening={!isLocked}
-      style={{ border: "1px solid #e5e7eb", background: "white", display: "block" }}
+      style={{ border: "1px solid #e2e8f0", background: "white", display: "block", boxShadow: "0 4px 16px 0 rgb(0 0 0 / 0.08)" }}
       onClick={(e) => {
         // Click on empty stage area deselects
         if (e.target === e.target.getStage()) {

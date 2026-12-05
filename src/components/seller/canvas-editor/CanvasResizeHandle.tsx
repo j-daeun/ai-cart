@@ -35,7 +35,6 @@ export default function CanvasResizeHandle({ canvasHeight, isLocked }: Props) {
   function applyHeight(newHeight: number) {
     const clamped = clamp(newHeight);
     if (checkElementsOutside(clamped)) {
-      // Warn user but allow (FR-005)
       if (
         !window.confirm(
           `일부 요소가 캔버스 밖으로 나갑니다. 높이를 ${clamped}px로 줄이시겠습니까?`,
@@ -65,7 +64,6 @@ export default function CanvasResizeHandle({ canvasHeight, isLocked }: Props) {
     function handleMouseUp() {
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("mouseup", handleMouseUp);
-      // Commit to history
       setCanvasHeight(clamp(dragStartHeight.current + (dragStartY.current ?? 0)));
       dragStartY.current = null;
     }
@@ -81,8 +79,7 @@ export default function CanvasResizeHandle({ canvasHeight, isLocked }: Props) {
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
-        gap: 4,
-        marginTop: 4,
+        gap: 6,
       }}
     >
       {/* Drag grip */}
@@ -92,24 +89,39 @@ export default function CanvasResizeHandle({ canvasHeight, isLocked }: Props) {
         onMouseDown={handleMouseDown}
         style={{
           width: "100%",
-          height: 8,
-          background: "#e5e7eb",
+          height: 6,
+          background: isLocked ? "#f1f5f9" : "#e2e8f0",
           cursor: isLocked ? "not-allowed" : "ns-resize",
-          borderRadius: 4,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
+          transition: "background 0.15s",
+        }}
+        onMouseEnter={(e) => {
+          if (!isLocked) (e.currentTarget as HTMLDivElement).style.background = "#c7d2fe";
+        }}
+        onMouseLeave={(e) => {
+          (e.currentTarget as HTMLDivElement).style.background = isLocked ? "#f1f5f9" : "#e2e8f0";
         }}
       >
-        <span style={{ fontSize: 10, color: "#9ca3af", letterSpacing: 4 }}>
-          ···
-        </span>
+        <span
+          style={{
+            display: "block",
+            width: 32,
+            height: 2,
+            borderRadius: 1,
+            background: isLocked ? "#cbd5e1" : "#94a3b8",
+          }}
+        />
       </div>
 
-      {/* Numeric input */}
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <label htmlFor="canvas-height-input" className="text-xs text-gray-500">
-          높이 (px)
+      {/* Height input */}
+      <div style={{ display: "flex", alignItems: "center", gap: 6, paddingBottom: 4 }}>
+        <label
+          htmlFor="canvas-height-input"
+          style={{ fontSize: 11, color: "#94a3b8", userSelect: "none" }}
+        >
+          높이
         </label>
         <input
           id="canvas-height-input"
@@ -126,11 +138,20 @@ export default function CanvasResizeHandle({ canvasHeight, isLocked }: Props) {
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
           }}
-          className="w-24 border border-gray-300 rounded px-2 py-0.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:opacity-50"
+          style={{
+            width: 64,
+            height: 24,
+            padding: "0 6px",
+            fontSize: 12,
+            color: "#334155",
+            background: "#f8fafc",
+            border: "1px solid #e2e8f0",
+            borderRadius: 4,
+            outline: "none",
+            opacity: isLocked ? 0.5 : 1,
+          }}
         />
-        <span className="text-xs text-gray-400">
-          ({CANVAS_MIN_HEIGHT}~{CANVAS_MAX_HEIGHT})
-        </span>
+        <span style={{ fontSize: 11, color: "#cbd5e1" }}>px</span>
       </div>
     </div>
   );

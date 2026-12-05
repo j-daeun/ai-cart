@@ -403,10 +403,10 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
       */}
       <div
         ref={scrollWrapperRef}
-        style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden" }}
+        style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", background: "#f1f5f9" }}
       >
-        <div style={{ display: "flex", justifyContent: "center", padding: "16px" }}>
-          <div style={{ display: "flex", gap: "16px" }}>
+        <div style={{ display: "flex", justifyContent: "center", padding: "20px" }}>
+          <div style={{ display: "flex", gap: "16px", alignItems: "flex-start" }}>
             <div ref={canvasColumnRef}>
               <KonvaStage
                 stageRef={stageRef}
