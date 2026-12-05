@@ -6,7 +6,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "cross-env NODE_OPTIONS=--max-old-space-size=2048 next dev",
+    "dev": "cross-env NODE_OPTIONS=--max-old-space-size=4096 next dev",
     "dev:test": "dotenv -e .env.test.local -- cross-env NODE_OPTIONS=--max-old-space-size=4096 next dev --turbopack",
     "build": "next build",
     "start": "next start",
@@ -31,7 +31,7 @@
     "@tosspayments/tosspayments-sdk": "^2.10.0",
     "konva": "^10.13.0",
     "lighthouse": "^12.8.2",
-    "next": "^15.5.29",
+    "next": "^16.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-konva": "^19.3.2",
