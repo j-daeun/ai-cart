@@ -347,6 +347,16 @@ export default function UploadForm({ productId, uploadToken }: Props) {
 
   return (
     <div>
+      {/* 편집기로 만들기 링크 (FR-002, contracts/editor-route.md) */}
+      <div className="mb-6">
+        <a
+          href={`/seller/products/${productId}/editor?token=${uploadToken ?? ""}`}
+          className="inline-block px-4 py-2 bg-indigo-600 text-white rounded font-medium hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        >
+          편집기로 만들기
+        </a>
+      </div>
+
       {/* 파일 선택 영역 (FR-010: 키보드 조작 가능) */}
       <div className="mb-4">
         <label
