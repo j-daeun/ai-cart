@@ -9,14 +9,9 @@
  */
 
 import { notFound } from "next/navigation";
-import dynamic from "next/dynamic";
 import { fetchProductForUpload } from "@/lib/products/queries";
-
-// SSR 불가 (Konva requires browser canvas API) — plan.md §Constraints
-const CanvasEditor = dynamic(
-  () => import("@/components/seller/canvas-editor/CanvasEditor"),
-  { ssr: false },
-);
+// SSR 불가: CanvasEditorNoSsr (Client Component)이 ssr:false dynamic import를 처리
+import CanvasEditor from "@/components/seller/canvas-editor/CanvasEditorNoSsr";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

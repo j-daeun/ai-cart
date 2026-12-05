@@ -70,10 +70,10 @@ test("잘못된 token → 404 페이지", async ({ page }) => {
   await page.goto(
     `/seller/products/${testProductId}/editor?token=wrong-token`,
   );
-  // Next.js notFound() → not-found heading
-  await expect(page.getByRole("heading", { name: /not found/i })).toBeVisible({
-    timeout: 5000,
-  });
+  // Next.js notFound() → not-found.tsx heading (한국어)
+  await expect(
+    page.getByRole("heading", { name: /페이지를 찾을 수 없습니다/i }),
+  ).toBeVisible({ timeout: 5000 });
 });
 
 test("존재하지 않는 productId (UUID 형식) → 오류 안내", async ({ page }) => {
@@ -86,9 +86,9 @@ test("존재하지 않는 productId (UUID 형식) → 오류 안내", async ({ p
 
 test("UUID 형식 아닌 productId → 404", async ({ page }) => {
   await page.goto(`/seller/products/not-a-uuid/editor?token=${TOKEN}`);
-  await expect(page.getByRole("heading", { name: /not found/i })).toBeVisible({
-    timeout: 5000,
-  });
+  await expect(
+    page.getByRole("heading", { name: /페이지를 찾을 수 없습니다/i }),
+  ).toBeVisible({ timeout: 5000 });
 });
 
 test("S4 업로드 화면에 '편집기로 만들기' 링크 표시 (FR-002)", async ({

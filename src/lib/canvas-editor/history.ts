@@ -20,7 +20,7 @@ export function pushHistory(
   next: CanvasSnapshot,
 ): HistoryState {
   return {
-    past: [...history.past.slice(-(HISTORY_MAX_STEPS - 1)), current],
+    past: [...history.past, current].slice(-(HISTORY_MAX_STEPS - 1)),
     future: [],
   }
   // Note: caller must apply `next` as the new current state

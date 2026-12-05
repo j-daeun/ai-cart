@@ -45,7 +45,7 @@ describe("pushHistory", () => {
 
   it(`${HISTORY_MAX_STEPS}단계 초과 시 가장 오래된 단계 제거`, () => {
     // Fill past to HISTORY_MAX_STEPS - 1
-    let history = { past: [] as CanvasSnapshot[], future: [] };
+    let history = { past: [] as CanvasSnapshot[], future: [] as CanvasSnapshot[] };
     for (let i = 0; i < HISTORY_MAX_STEPS - 1; i++) {
       history = pushHistory(history, makeSnap(i), makeSnap(i + 1));
     }
