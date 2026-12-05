@@ -114,6 +114,9 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isLocked) return;
+      // Skip shortcuts when focus is in an input/textarea (e.g. PropertyPanel fields)
+      const active = document.activeElement;
+      if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) return;
 
       // Ctrl+Z: undo
       if (e.key === "z" && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
@@ -123,8 +126,11 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
         return;
       }
 
-      // Ctrl+Shift+Z: redo
-      if (e.key === "z" && (e.ctrlKey || e.metaKey) && e.shiftKey) {
+      // Ctrl+Shift+Z / Ctrl+Y: redo
+      if (
+        (e.key === "z" && (e.ctrlKey || e.metaKey) && e.shiftKey) ||
+        (e.key === "y" && (e.ctrlKey || e.metaKey))
+      ) {
         e.preventDefault();
         redo();
         setStatusMessage("다시 실행됨");
@@ -410,6 +416,8 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
                 isLocked={isLocked}
                 onSelect={(id) => {
                   setSelectedId(id);
+                  // Focus stage container so keyboard shortcuts work immediately (works for all element types)
+                  stageRef.current?.container()?.focus();
                   if (id) {
                     const el = elements.find((e) => e.id === id);
                     if (el) setStatusMessage(`${getElementTypeName(el.type)} 선택됨`);
@@ -430,7 +438,8 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
               />
             </div>
 
-            {selectedId && (
+            {/* Always rendered with fixed width to prevent canvas from shifting */}
+            <div style={{ visibility: selectedId ? "visible" : "hidden", width: 220 }}>
               <PropertyPanel
                 element={elements.find((e) => e.id === selectedId) ?? null}
                 onUpdate={(updates) => {
@@ -441,7 +450,7 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
                   }
                 }}
               />
-            )}
+            </div>
           </div>
         </div>
       </div>

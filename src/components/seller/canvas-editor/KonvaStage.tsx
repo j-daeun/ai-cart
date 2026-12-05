@@ -39,6 +39,15 @@ export default function KonvaStage({
   const transformerRef = useRef<Konva.Transformer | null>(null);
   const nodesRef = useRef<Map<string, Konva.Node>>(new Map());
 
+  // Make stage container programmatically focusable so keyboard shortcuts work after selection
+  useEffect(() => {
+    const container = stageRef.current?.container();
+    if (container) {
+      container.tabIndex = -1;
+      container.style.outline = "none";
+    }
+  }, [stageRef]);
+
   // Attach transformer to selected node
   useEffect(() => {
     if (!transformerRef.current) return;
@@ -221,6 +230,13 @@ function ElementNode({
         width={element.width}
         wrap="word"
         // height is auto in Konva Text when not specified
+        onTransform={(e) => {
+          // Normalize scale in real-time so text doesn't stretch during drag (FR-038)
+          const node = e.target as Konva.Text;
+          const newWidth = Math.max(ELEMENT_MIN_SIZE, node.width() * node.scaleX());
+          node.scaleX(1);
+          node.width(newWidth);
+        }}
       />
     );
   }
