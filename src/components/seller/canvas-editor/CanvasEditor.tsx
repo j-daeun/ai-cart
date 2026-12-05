@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useEditorStore, isEditorLocked } from "@/lib/canvas-editor/store";
 import { addImage, clearImages } from "@/lib/canvas-editor/imageStore";
-import { CANVAS_WIDTH } from "@/lib/canvas-editor/constants";
+import { CANVAS_WIDTH, CANVAS_MIN_HEIGHT, CANVAS_MAX_HEIGHT, CANVAS_INITIAL_HEIGHT } from "@/lib/canvas-editor/constants";
 import type { ExportSession } from "@/lib/canvas-editor/types";
 import EditorToolbar from "./EditorToolbar";
 import KonvaStage from "./KonvaStage";
@@ -52,6 +52,8 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
 
   const isLocked = isEditorLocked(exportSession);
   const stageRef = useRef<import("konva/lib/Stage").Stage | null>(null);
+  const scrollWrapperRef = useRef<HTMLDivElement>(null);
+  const canvasColumnRef = useRef<HTMLDivElement>(null);
   const [fontReady, setFontReady] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const resultRef = useRef<HTMLAnchorElement | null>(null);
@@ -69,6 +71,28 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
       clearImages();
     };
   }, [reset]);
+
+  // Fit canvas height to viewport once toolbar is rendered (no initial scroll)
+  useEffect(() => {
+    if (!fontReady) return;
+    const wrapper = scrollWrapperRef.current;
+    const column = canvasColumnRef.current;
+    if (!wrapper || !column) return;
+
+    // available = scroll wrapper's visible height (excludes overflow)
+    const available = wrapper.clientHeight;
+    // columnOverhead = everything in the canvas column except canvasHeight itself:
+    //   border, margin collapse of resize handle, resize handle content, etc.
+    // Measured directly from DOM so no guessing about box model quirks.
+    const columnOverhead = column.offsetHeight - CANVAS_INITIAL_HEIGHT;
+    const paddingHeight = 32; // 16px top + 16px bottom padding of centering div
+
+    const fittedHeight = Math.max(
+      CANVAS_MIN_HEIGHT,
+      Math.min(CANVAS_MAX_HEIGHT, available - columnOverhead - paddingHeight)
+    );
+    useEditorStore.setState({ canvasHeight: fittedHeight });
+  }, [fontReady]);
 
   // Leave warning (FR-023, US3)
   useEffect(() => {
@@ -202,7 +226,10 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
       <div
         style={{
           position: "fixed",
-          inset: 0,
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
           background: "white",
           zIndex: 50,
           display: "flex",
@@ -220,10 +247,12 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
     <div
       style={{
         position: "fixed",
-        inset: 0,
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
         background: "white",
         zIndex: 50,
-        overflowY: "auto",
         display: "flex",
         flexDirection: "column",
       }}
@@ -361,49 +390,59 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
         onExport={handleExport}
       />
 
-      <div style={{ flex: 1, display: "flex", justifyContent: "center", padding: "16px" }}>
-        <div style={{ display: "flex", gap: "16px" }}>
-          <div>
-            <KonvaStage
-              stageRef={stageRef}
-              elements={elements}
-              canvasHeight={canvasHeight}
-              selectedId={selectedId}
-              isLocked={isLocked}
-              onSelect={(id) => {
-                setSelectedId(id);
-                if (id) {
-                  const el = elements.find((e) => e.id === id);
-                  if (el) setStatusMessage(`${getElementTypeName(el.type)} 선택됨`);
-                }
-              }}
-              onDragEnd={(id, x, y) => {
-                updateElement(id, { x, y });
-                store._pushHistory();
-              }}
-              onTransformEnd={(id, updates) => {
-                updateElement(id, updates);
-                store._pushHistory();
-              }}
-            />
-            <CanvasResizeHandle
-              canvasHeight={canvasHeight}
-              isLocked={isLocked}
-            />
-          </div>
-
-          {selectedId && (
-            <PropertyPanel
-              element={elements.find((e) => e.id === selectedId) ?? null}
-              onUpdate={(updates) => {
-                if (selectedId) {
-                  updateElement(selectedId, updates);
+      {/*
+        Scroll area: min-height:0 필수 — flex item 기본값 auto는 콘텐츠 높이로
+        팽창하여 뷰포트를 넘침. 0으로 설정해야 overflow:auto가 실제로 동작함.
+        스크롤바는 이 full-width flex item의 오른쪽 끝 = 뷰포트 오른쪽 끝.
+      */}
+      <div
+        ref={scrollWrapperRef}
+        style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden" }}
+      >
+        <div style={{ display: "flex", justifyContent: "center", padding: "16px" }}>
+          <div style={{ display: "flex", gap: "16px" }}>
+            <div ref={canvasColumnRef}>
+              <KonvaStage
+                stageRef={stageRef}
+                elements={elements}
+                canvasHeight={canvasHeight}
+                selectedId={selectedId}
+                isLocked={isLocked}
+                onSelect={(id) => {
+                  setSelectedId(id);
+                  if (id) {
+                    const el = elements.find((e) => e.id === id);
+                    if (el) setStatusMessage(`${getElementTypeName(el.type)} 선택됨`);
+                  }
+                }}
+                onDragEnd={(id, x, y) => {
+                  updateElement(id, { x, y });
                   store._pushHistory();
-                  setStatusMessage("속성 변경됨");
-                }
-              }}
-            />
-          )}
+                }}
+                onTransformEnd={(id, updates) => {
+                  updateElement(id, updates);
+                  store._pushHistory();
+                }}
+              />
+              <CanvasResizeHandle
+                canvasHeight={canvasHeight}
+                isLocked={isLocked}
+              />
+            </div>
+
+            {selectedId && (
+              <PropertyPanel
+                element={elements.find((e) => e.id === selectedId) ?? null}
+                onUpdate={(updates) => {
+                  if (selectedId) {
+                    updateElement(selectedId, updates);
+                    store._pushHistory();
+                    setStatusMessage("속성 변경됨");
+                  }
+                }}
+              />
+            )}
+          </div>
         </div>
       </div>
 
