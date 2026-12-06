@@ -55,9 +55,24 @@ function spansToHtml(spans: TextSpan[]): string {
       if (s.underline) text = `<u>${text}</u>`;
       if (s.italic) text = `<em>${text}</em>`;
       if (s.bold) text = `<strong>${text}</strong>`;
+      if (s.color) text = `<font color="${s.color}">${text}</font>`;
       return text;
     })
     .join("");
+}
+
+/** Normalize a CSS color value to uppercase hex (#RRGGBB). */
+function normalizeColor(value: string): string {
+  const rgbMatch = value.trim().match(/^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/i);
+  if (rgbMatch) {
+    const r = parseInt(rgbMatch[1]).toString(16).padStart(2, "0");
+    const g = parseInt(rgbMatch[2]).toString(16).padStart(2, "0");
+    const b = parseInt(rgbMatch[3]).toString(16).padStart(2, "0");
+    return `#${r}${g}${b}`.toUpperCase();
+  }
+  const hex = value.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(hex)) return hex.toUpperCase();
+  return value;
 }
 
 function htmlToSpans(html: string): TextSpan[] {
@@ -85,6 +100,15 @@ function htmlToSpans(html: string): TextSpan[] {
     if (tag === "em" || tag === "i") newStyle.italic = true;
     if (tag === "u") newStyle.underline = true;
     if (tag === "s" || tag === "del" || tag === "strike") newStyle.strikethrough = true;
+    if (tag === "font") {
+      const color = el.getAttribute("color");
+      if (color) newStyle.color = normalizeColor(color);
+    }
+    if (tag === "span") {
+      const styleStr = el.getAttribute("style") ?? "";
+      const colorMatch = styleStr.match(/color:\s*([^;]+)/i);
+      if (colorMatch) newStyle.color = normalizeColor(colorMatch[1]);
+    }
 
     // Block elements (div/p) start a new paragraph
     const isBlock = tag === "div" || tag === "p";
@@ -735,12 +759,27 @@ export default function CanvasEditor({ productId, uploadToken, productName }: Pr
               setStatusMessage("속성 변경됨");
             }}
             onShowToast={(msg, type) => showToast(msg, type)}
+            onColorChangeInEditMode={(hex, range) => {
+              if (!editOverlayRef.current) return;
+              editOverlayRef.current.focus();
+              if (range) {
+                const sel = window.getSelection();
+                sel?.removeAllRanges();
+                sel?.addRange(range);
+              }
+              document.execCommand("foreColor", false, hex);
+            }}
             onReplaceImage={(objectUrl) => {
               const imageEl = selectedElements.find((el) => el.type === "image");
-              if (imageEl) {
-                replaceElementImage(imageEl.id, objectUrl);
+              if (!imageEl || imageEl.type !== "image") return;
+              const img = new Image();
+              img.onload = () => {
+                const newAspectRatio = img.naturalWidth / img.naturalHeight;
+                const newHeight = Math.round(imageEl.width / newAspectRatio);
+                replaceElementImage(imageEl.id, objectUrl, { height: newHeight, aspectRatio: newAspectRatio });
                 setStatusMessage("이미지 교체됨");
-              }
+              };
+              img.src = objectUrl;
             }}
           />
         </div>
@@ -835,6 +874,15 @@ export default function CanvasEditor({ productId, uploadToken, productName }: Pr
             boxSizing: "border-box",
           }}
           onBlur={(e) => {
+            // Keep edit mode alive when focus moves to the property panel hex input
+            const rt = e.relatedTarget as HTMLElement | null;
+            if (
+              rt?.tagName === "INPUT" &&
+              (rt as HTMLInputElement).type === "text" &&
+              !!rt.closest("[data-property-panel]")
+            ) {
+              return;
+            }
             const html = e.currentTarget.innerHTML;
             const newSpans = htmlToSpans(html);
             // eslint-disable-next-line @typescript-eslint/no-explicit-any

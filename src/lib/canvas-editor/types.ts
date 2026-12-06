@@ -18,6 +18,7 @@ export interface TextSpan {
   italic?: boolean
   underline?: boolean
   strikethrough?: boolean
+  color?: string // per-span color (CSS hex); if undefined, inherits element.color
 }
 
 /** Text element */

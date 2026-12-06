@@ -103,6 +103,7 @@ function layoutSpans(
     italic: boolean;
     underline: boolean;
     strikethrough: boolean;
+    color: string | undefined;
     isNewline: boolean;
   }
 
@@ -117,6 +118,7 @@ function layoutSpans(
           italic: false,
           underline: false,
           strikethrough: false,
+          color: undefined,
           isNewline: true,
         });
       }
@@ -127,6 +129,7 @@ function layoutSpans(
           italic: span.italic ?? false,
           underline: span.underline ?? false,
           strikethrough: span.strikethrough ?? false,
+          color: span.color,
           isNewline: false,
         });
       }
@@ -172,6 +175,7 @@ function layoutSpans(
           italic: run.italic || undefined,
           underline: run.underline || undefined,
           strikethrough: run.strikethrough || undefined,
+          color: run.color,
         },
       });
       currentX += wordWidth;
@@ -790,7 +794,7 @@ function RichTextNode({
               fontFamily="Noto Sans KR"
               fontStyle={fontStyle}
               textDecoration={textDeco}
-              fill={element.color}
+              fill={token.span.color ?? element.color}
               listening={false}
             />
           );

@@ -80,7 +80,11 @@ interface EditorActions {
   ) => void
 
   // Image replacement
-  replaceElementImage: (id: string, newObjectUrl: string) => void
+  replaceElementImage: (
+    id: string,
+    newObjectUrl: string,
+    dimensions?: { height?: number; aspectRatio?: number },
+  ) => void
 
   // Dirty
   clearDirty: () => void
@@ -289,7 +293,7 @@ export const useEditorStore = create<EditorState & EditorActions>((set, get) => 
     }))
   },
 
-  replaceElementImage(id, newObjectUrl) {
+  replaceElementImage(id, newObjectUrl, dimensions) {
     const state = get()
     const element = state.elements.find((e) => e.id === id)
     if (!element || element.type !== 'image') return
@@ -302,7 +306,9 @@ export const useEditorStore = create<EditorState & EditorActions>((set, get) => 
     const newHistory = pushHistory(state.history, snap, snap)
     set({
       elements: state.elements.map((el) =>
-        el.id === id ? { ...el, imageId: newImageId } as CanvasElement : el,
+        el.id === id
+          ? { ...el, imageId: newImageId, ...dimensions } as CanvasElement
+          : el,
       ),
       history: newHistory,
       isDirty: true,

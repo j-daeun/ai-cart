@@ -73,14 +73,14 @@ export default function LeftPanel({
         <div style={{ flex: 1, overflowY: "auto", padding: "8px 0" }}>
           <Section title="텍스트">
             <PanelItem
-              label="타이틀"
+              label="제목"
               description="큰 제목 텍스트"
               disabled={isLocked}
               onClick={onAddTitle}
               preview={<span style={{ fontSize: 15, fontWeight: 700 }}>제목</span>}
             />
             <PanelItem
-              label="설명글"
+              label="내용"
               description="본문 텍스트"
               disabled={isLocked}
               onClick={onAddBody}

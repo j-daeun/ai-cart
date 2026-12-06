@@ -8,7 +8,7 @@
  * S4: elements[] 배열 — 다중선택 시 텍스트·도형 패널 세로 쌓기, targetType별 onUpdate
  */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import type { CanvasElement, TextSpan } from "@/lib/canvas-editor/types";
 
 type TargetType = "text" | "shape" | "image";
@@ -19,6 +19,7 @@ interface Props {
   onUpdate: (updates: Partial<CanvasElement>, targetType: TargetType) => void;
   onShowToast: (message: string, type: "info" | "error" | "success") => void;
   onReplaceImage: (objectUrl: string) => void;
+  onColorChangeInEditMode: (hex: string, savedRange: Range | null) => void;
 }
 
 function shapeTitle(type: string, count: number): string {
@@ -37,6 +38,7 @@ export default function PropertyPanel({
   onUpdate,
   onShowToast,
   onReplaceImage,
+  onColorChangeInEditMode,
 }: Props) {
   if (elements.length === 0) return null;
 
@@ -60,6 +62,7 @@ export default function PropertyPanel({
           isEditing={isEditing}
           onUpdate={(updates) => onUpdate(updates, "text")}
           onShowToast={onShowToast}
+          onColorChangeInEditMode={onColorChangeInEditMode}
         />
       )}
       {shapeEls.length > 0 && (
@@ -88,13 +91,17 @@ function TextPanel({
   isEditing,
   onUpdate,
   onShowToast,
+  onColorChangeInEditMode,
 }: {
   element: Extract<CanvasElement, { type: "text" }>;
   isEditing: boolean;
   onUpdate: (updates: Partial<CanvasElement>) => void;
   onShowToast: (message: string, type: "info" | "error" | "success") => void;
+  onColorChangeInEditMode: (hex: string, savedRange: Range | null) => void;
 }) {
   const [fontSize, setFontSize] = useState(String(element.fontSize));
+  // Saves the contentEditable selection before hex input steals focus
+  const savedSelectionRef = useRef<Range | null>(null);
 
   useEffect(() => {
     setFontSize(String(element.fontSize));
@@ -112,6 +119,12 @@ function TextPanel({
   }
 
   function handleColorChange(hex: string) {
+    if (isEditing) {
+      // Delegate to CanvasEditor: it focuses the overlay, restores selection, and execCommand
+      onColorChangeInEditMode(hex, savedSelectionRef.current);
+      savedSelectionRef.current = null;
+      return;
+    }
     if (hex !== element.color) update({ color: hex });
   }
 
@@ -149,12 +162,22 @@ function TextPanel({
 
   return (
     <aside
+      data-property-panel
       style={panelStyle}
       onMouseDown={(e) => {
-        // Prevent contentEditable from losing focus when clicking any panel control.
-        // B/I/U/S buttons already call preventDefault in their own onMouseDown;
-        // this catches all other controls (select, number input, color inputs).
-        if (isEditing) e.preventDefault();
+        if (!isEditing) return;
+        const target = e.target as HTMLElement;
+        // Allow hex text input to receive focus (save selection first so we can restore it later)
+        if (target.tagName === "INPUT" && (target as HTMLInputElement).type === "text") {
+          const sel = window.getSelection();
+          if (sel && sel.rangeCount > 0) {
+            savedSelectionRef.current = sel.getRangeAt(0).cloneRange();
+          }
+          return; // allow focus — CanvasEditor.onBlur detects this and keeps editingId alive
+        }
+        // All other controls (select, number input, color picker, buttons):
+        // prevent focus from moving away from contentEditable.
+        e.preventDefault();
       }}
     >
       <PanelHeader>텍스트</PanelHeader>
@@ -170,7 +193,7 @@ function TextPanel({
             }
             style={selectStyle}
           >
-            <option value="300">가는 체</option>
+            <option value="300">가늘게</option>
             <option value="400">보통</option>
             <option value="700">굵게</option>
           </select>
