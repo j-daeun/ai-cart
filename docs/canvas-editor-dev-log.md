@@ -46,31 +46,25 @@
 | Imp3 | `LeftPanel.tsx` | 사각형 미리보기 border-radius 제거 |
 | Imp4 | `PropertyPanel.tsx`, `globals.css` | 색상 컬러피커 액자 프레임 제거 (pseudo-element CSS) |
 
----
+### 텍스트 편집 버그 수정 + 정렬 기능 (완료)
 
-## 진행 중 / 계획됨
+| 번호 | 파일 | 내용 |
+|------|------|------|
+| Bug3 | `KonvaStage.tsx` | `element.fontWeight`가 Konva Text 렌더링에 미반영 → `effectiveWeight` 계산으로 수정 |
+| Bug4 | `PropertyPanel.tsx` | B/I/U/S 외 나머지 컨트롤 클릭 시 편집 모드 이탈 → `<aside onMouseDown>` blur 방지 |
+| Imp5 | `types.ts`, `KonvaStage.tsx`, `CanvasEditor.tsx`, `PropertyPanel.tsx` | 텍스트 정렬 `align?: 'left' \| 'center' \| 'right'` 추가, L/C/R 버튼 |
 
-### 텍스트 편집 버그 수정 + 정렬 기능
+### 복사·붙여넣기·복제·다중선택·마킹선택 (완료)
 
-| 항목 | 대상 파일 | 내용 |
-|------|-----------|------|
-| Bug — 서식 차이 | `KonvaStage.tsx` | `element.fontWeight`가 Konva Text 렌더링에 미반영 → `fontStyle` 계산 수정 |
-| Bug — 패널 클릭 blur | `PropertyPanel.tsx` | B/I/U/S 외 나머지 컨트롤 클릭 시 편집 모드 이탈 → `<aside onMouseDown>` blur 방지 |
-| Imp — 텍스트 정렬 | `types.ts`, `KonvaStage.tsx`, `CanvasEditor.tsx`, `PropertyPanel.tsx` | `align?: 'left' \| 'center' \| 'right'` 추가, L/C/R 버튼 |
+선택 모델을 `selectedId: string | null` → `selectedIds: string[]`로 변경.
 
-### 복사·붙여넣기·복제·다중선택·마킹선택
-
-선택 모델을 `selectedId: string | null` → `selectedIds: string[]`로 변경하는 것이 핵심.
-
-| 항목 | 대상 파일 | 내용 |
-|------|-----------|------|
-| 선택 모델 변경 | `store.ts` | `selectedIds: string[]`, `addElements`, `deleteElements` 추가 |
-| Ctrl+C / Ctrl+V | `CanvasEditor.tsx` | clipboard local state, 이미지 복사 시 새 imageId 생성 |
-| Ctrl+D / 우클릭 복제 | `CanvasEditor.tsx`, `ContextMenu.tsx` | `pasteElements()` 헬퍼, ContextMenu에 "복제" 항목 추가 |
-| Shift+클릭 다중선택 | `KonvaStage.tsx`, `CanvasEditor.tsx` | `onSelect(id, shiftKey)`, 토글 로직 |
-| 다중선택 함께 드래그 | `KonvaStage.tsx` | `onDragMove` Konva imperativeAPI로 실시간 위치 동기, `onMultiDragEnd` |
-| 마킹(marquee) 선택 | `KonvaStage.tsx` | Stage 빈 영역 드래그 → 점선 Rect → mouseup 시 교차 요소 다중선택 |
-| 다중선택 속성 패널 | `PropertyPanel.tsx`, `CanvasEditor.tsx` | `elements[]` 배열 처리, 타입별 패널 쌓기, `targetType` 필터 업데이트 |
+| 번호 | 파일 | 내용 |
+|------|------|------|
+| S1 | `store.ts` | `selectedIds: string[]`, `setSelectedIds`, `addElements`, `deleteElements` 추가 |
+| S2 | `KonvaStage.tsx` | 다중선택 Transformer, `onSelect(id, shiftKey)`, `onDragStart/Move` imperativeAPI 동기, `onMultiDragEnd`, Marquee(점선 Rect + 교차 요소 선택), `onMarqueeEnd` |
+| S3 | `CanvasEditor.tsx` | `selectedIds` 연동, `clipboardRef`, Ctrl+C/V/D, Shift+클릭 토글, `onMultiDragEnd/onMarqueeEnd` |
+| S4 | `PropertyPanel.tsx` | `elements: CanvasElement[]` 배열, `onUpdate(updates, targetType)`, 타입별 패널 세로 쌓기 |
+| S5 | `ContextMenu.tsx` | `onDuplicate` prop 추가, "복제" 메뉴 항목 추가 |
 
 ---
 
