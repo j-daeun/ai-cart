@@ -6,7 +6,7 @@ import {
   HISTORY_MAX_STEPS,
 } from './constants'
 import { pushHistory, undo, redo } from './history'
-import { removeImage } from './imageStore'
+import { addImage, removeImage } from './imageStore'
 import type {
   CanvasElement,
   CanvasSnapshot,
@@ -76,6 +76,9 @@ interface EditorActions {
       errorHint?: string | null
     },
   ) => void
+
+  // Image replacement
+  replaceElementImage: (id: string, newObjectUrl: string) => void
 
   // Dirty
   clearDirty: () => void
@@ -252,6 +255,26 @@ export const useEditorStore = create<EditorState & EditorActions>((set, get) => 
         ? { ...state.exportSession, stage, ...extras }
         : null,
     }))
+  },
+
+  replaceElementImage(id, newObjectUrl) {
+    const state = get()
+    const element = state.elements.find((e) => e.id === id)
+    if (!element || element.type !== 'image') return
+    // Revoke old URL and remove from store; add new entry with new ID
+    // New imageId causes useImage hook to re-fetch the new URL
+    const newImageId = crypto.randomUUID()
+    removeImage(element.imageId)
+    addImage(newImageId, newObjectUrl)
+    const snap = currentSnapshot(state)
+    const newHistory = pushHistory(state.history, snap, snap)
+    set({
+      elements: state.elements.map((el) =>
+        el.id === id ? { ...el, imageId: newImageId } as CanvasElement : el,
+      ),
+      history: newHistory,
+      isDirty: true,
+    })
   },
 
   clearDirty() {

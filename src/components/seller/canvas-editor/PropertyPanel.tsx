@@ -1,88 +1,189 @@
 "use client";
 
 /**
- * PropertyPanel — 선택된 요소의 속성 편집 패널 (FR-012, FR-013)
- * 각 필드 blur/Enter 확정 시 Zustand 갱신 + pushHistory
+ * PropertyPanel — 선택된 요소의 속성 편집 패널
+ *
+ * T11: Hex 색상 직접 입력 (RGB 형식 거부 → Toast), 이미지 교체 버튼
+ * T12: 텍스트 스타일 패널 (fontWeight 셀렉터, B/I/U/S 버튼, 편집 모드 연동)
  */
 
 import { useState, useEffect } from "react";
-import type { CanvasElement } from "@/lib/canvas-editor/types";
+import type { CanvasElement, TextSpan } from "@/lib/canvas-editor/types";
 
 interface Props {
   element: CanvasElement | null;
+  isEditing: boolean;
   onUpdate: (updates: Partial<CanvasElement>) => void;
+  onShowToast: (message: string, type: "info" | "error" | "success") => void;
+  onReplaceImage: (objectUrl: string) => void;
 }
 
-export default function PropertyPanel({ element, onUpdate }: Props) {
-  if (!element) return null;
-
-  if (element.type === "text") {
-    return <TextPanel element={element} onUpdate={onUpdate} />;
-  }
-
-  if (element.type === "rect") {
-    return <RectPanel element={element} onUpdate={onUpdate} />;
-  }
+export default function PropertyPanel({
+  element,
+  isEditing,
+  onUpdate,
+  onShowToast,
+  onReplaceImage,
+}: Props) {
+  if (element === null) return null;
 
   return (
-    <aside style={panelStyle}>
-      <PanelHeader>이미지</PanelHeader>
-      <div style={{ padding: "12px 16px" }}>
-        <p className="text-xs text-slate-400">편집할 속성이 없습니다.</p>
-      </div>
-    </aside>
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", overflowY: "auto" }}>
+      {element.type === "text" && (
+        <TextPanel
+          element={element}
+          isEditing={isEditing}
+          onUpdate={onUpdate}
+          onShowToast={onShowToast}
+        />
+      )}
+      {(element.type === "rect" || element.type === "circle" || element.type === "star") && (
+        <ShapeColorPanel
+          title={
+            element.type === "rect" ? "사각형" :
+            element.type === "circle" ? "원형" : "별"
+          }
+          colorId="shape-color"
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          color={(element as any).color as string}
+          onUpdate={onUpdate}
+          onShowToast={onShowToast}
+        />
+      )}
+      {element.type === "image" && (
+        <ImagePanel onReplaceImage={onReplaceImage} />
+      )}
+    </div>
   );
 }
 
+// ----- Text panel -----
+
+type StyleKey = "bold" | "italic" | "underline" | "strikethrough";
+
 function TextPanel({
   element,
+  isEditing,
   onUpdate,
+  onShowToast,
 }: {
   element: Extract<CanvasElement, { type: "text" }>;
+  isEditing: boolean;
   onUpdate: (updates: Partial<CanvasElement>) => void;
+  onShowToast: (message: string, type: "info" | "error" | "success") => void;
 }) {
-  const [content, setContent] = useState(element.content);
   const [fontSize, setFontSize] = useState(String(element.fontSize));
-  const [color, setColor] = useState(element.color);
 
   useEffect(() => {
-    setContent(element.content);
     setFontSize(String(element.fontSize));
-    setColor(element.color);
-  }, [element.id, element.content, element.fontSize, element.color]);
+  }, [element.id, element.fontSize]);
 
-  function commitContent() {
-    if (content !== element.content) onUpdate({ content });
+  // Type-safe wrapper for TextElement updates
+  function update(partial: Partial<{ spans: TextSpan[]; fontSize: number; fontWeight: "300" | "400" | "700"; color: string }>) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    onUpdate(partial as any as Partial<CanvasElement>);
   }
 
   function commitFontSize() {
     const n = parseInt(fontSize, 10);
-    if (!isNaN(n) && n > 0 && n !== element.fontSize) onUpdate({ fontSize: n });
+    if (!isNaN(n) && n > 0 && n !== element.fontSize) update({ fontSize: n });
   }
 
-  function commitColor(val: string) {
-    if (val !== element.color) onUpdate({ color: val });
+  function handleColorChange(hex: string) {
+    if (hex !== element.color) update({ color: hex });
   }
+
+  function toggleStyle(key: StyleKey) {
+    const isActive = element.spans.some((s) => s[key]);
+    update({
+      spans: element.spans.map((s) => ({
+        ...s,
+        [key]: !isActive ? true : undefined,
+      })),
+    });
+  }
+
+  const styleButtons: Array<{
+    key: StyleKey;
+    label: string;
+    exec: string;
+    labelStyle: React.CSSProperties;
+  }> = [
+    { key: "bold", label: "B", exec: "bold", labelStyle: { fontWeight: 700 } },
+    { key: "italic", label: "I", exec: "italic", labelStyle: { fontStyle: "italic" } },
+    {
+      key: "underline",
+      label: "U",
+      exec: "underline",
+      labelStyle: { textDecoration: "underline" },
+    },
+    {
+      key: "strikethrough",
+      label: "S",
+      exec: "strikeThrough",
+      labelStyle: { textDecoration: "line-through" },
+    },
+  ];
 
   return (
     <aside style={panelStyle}>
       <PanelHeader>텍스트</PanelHeader>
 
       <div style={fieldGroupStyle}>
-        <Field label="내용">
-          <textarea
-            id="text-content"
-            value={content}
-            rows={3}
-            onChange={(e) => setContent(e.target.value)}
-            onBlur={commitContent}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) e.currentTarget.blur();
-            }}
-            style={textareaStyle}
-          />
+        {/* Font weight */}
+        <Field label="굵기">
+          <select
+            id="text-fontweight"
+            value={element.fontWeight}
+            onChange={(e) =>
+              update({ fontWeight: e.target.value as "300" | "400" | "700" })
+            }
+            style={selectStyle}
+          >
+            <option value="300">가는 체</option>
+            <option value="400">보통</option>
+            <option value="700">굵게</option>
+          </select>
         </Field>
 
+        {/* Style toggle buttons (B / I / U / S) */}
+        <Field label="스타일">
+          <div style={{ display: "flex", gap: 4 }}>
+            {styleButtons.map(({ key, label, exec, labelStyle }) => {
+              const isActive = element.spans.some((s) => s[key]);
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-label={label}
+                  aria-pressed={isActive}
+                  style={{
+                    ...styleButtonBase,
+                    background: isActive ? "#e0e7ff" : "white",
+                    color: isActive ? "#4338ca" : "#374151",
+                    ...labelStyle,
+                  }}
+                  // onMouseDown with preventDefault keeps contentEditable focused during editing
+                  onMouseDown={(e) => {
+                    if (isEditing) {
+                      e.preventDefault();
+                      document.execCommand(exec);
+                    }
+                  }}
+                  onClick={() => {
+                    if (!isEditing) {
+                      toggleStyle(key);
+                    }
+                  }}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </Field>
+
+        {/* Font size */}
         <Field label="글자 크기 (px)">
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <input
@@ -101,67 +202,185 @@ function TextPanel({
           </div>
         </Field>
 
+        {/* Color */}
         <Field label="색상">
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <input
-              id="text-color"
-              type="color"
-              value={color}
-              onChange={(e) => setColor(e.target.value)}
-              onBlur={() => commitColor(color)}
-              style={colorInputStyle}
-            />
-            <span style={{ fontSize: 12, fontFamily: "monospace", color: "#475569" }}>
-              {color.toUpperCase()}
-            </span>
-          </div>
+          <HexColorField
+            id="text-color"
+            value={element.color}
+            onChange={handleColorChange}
+            onError={(msg) => onShowToast(msg, "error")}
+          />
         </Field>
       </div>
     </aside>
   );
 }
 
-function RectPanel({
-  element,
-  onUpdate,
-}: {
-  element: Extract<CanvasElement, { type: "rect" }>;
-  onUpdate: (updates: Partial<CanvasElement>) => void;
-}) {
-  const [color, setColor] = useState(element.color);
+// ----- Image panel -----
 
-  useEffect(() => {
-    setColor(element.color);
-  }, [element.id, element.color]);
-
-  function commitColor(val: string) {
-    if (val !== element.color) onUpdate({ color: val });
+function ImagePanel({ onReplaceImage }: { onReplaceImage: (url: string) => void }) {
+  function handleReplace() {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/jpeg,image/png,image/webp";
+    input.onchange = (ev) => {
+      const file = (ev.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      onReplaceImage(URL.createObjectURL(file));
+    };
+    input.click();
   }
 
   return (
     <aside style={panelStyle}>
-      <PanelHeader>사각형</PanelHeader>
+      <PanelHeader>이미지</PanelHeader>
+      <div style={fieldGroupStyle}>
+        <button
+          type="button"
+          aria-label="이미지 교체"
+          onClick={handleReplace}
+          style={secondaryButtonStyle}
+        >
+          이미지 교체
+        </button>
+      </div>
+    </aside>
+  );
+}
 
+// ----- Shared shape color panel (rect / circle / star) -----
+
+function ShapeColorPanel({
+  title,
+  colorId,
+  color,
+  onUpdate,
+  onShowToast,
+}: {
+  title: string;
+  colorId: string;
+  color: string;
+  onUpdate: (updates: Partial<CanvasElement>) => void;
+  onShowToast: (message: string, type: "info" | "error" | "success") => void;
+}) {
+  function handleColorChange(hex: string) {
+    if (hex !== color)
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      onUpdate({ color: hex } as any as Partial<CanvasElement>);
+  }
+
+  return (
+    <aside style={panelStyle}>
+      <PanelHeader>{title}</PanelHeader>
       <div style={fieldGroupStyle}>
         <Field label="채우기 색상">
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <input
-              id="rect-color"
-              type="color"
-              value={color}
-              onChange={(e) => setColor(e.target.value)}
-              onBlur={() => commitColor(color)}
-              style={colorInputStyle}
-            />
-            <span style={{ fontSize: 12, fontFamily: "monospace", color: "#475569" }}>
-              {color.toUpperCase()}
-            </span>
-          </div>
+          <HexColorField
+            id={colorId}
+            value={color}
+            onChange={handleColorChange}
+            onError={(msg) => onShowToast(msg, "error")}
+          />
         </Field>
       </div>
     </aside>
   );
 }
+
+// ----- HexColorField -----
+
+function HexColorField({
+  id,
+  value,
+  onChange,
+  onError,
+}: {
+  id: string;
+  value: string; // "#RRGGBB"
+  onChange: (hex: string) => void;
+  onError: (message: string) => void;
+}) {
+  const [hexText, setHexText] = useState(value.replace(/^#/, "").toUpperCase());
+
+  useEffect(() => {
+    setHexText(value.replace(/^#/, "").toUpperCase());
+  }, [value]);
+
+  function commitHex() {
+    const raw = hexText.trim();
+    if (/^rgb/i.test(raw)) {
+      onError("RGB 형식은 지원하지 않습니다. HEX 코드(예: FF0000)로 입력해주세요.");
+      setHexText(value.replace(/^#/, "").toUpperCase());
+      return;
+    }
+    const clean = raw.replace(/^#/, "");
+    if (/^[0-9a-fA-F]{6}$/.test(clean)) {
+      onChange(`#${clean.toUpperCase()}`);
+    } else {
+      setHexText(value.replace(/^#/, "").toUpperCase());
+    }
+  }
+
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      <input
+        type="color"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="color-swatch-full"
+        style={colorInputStyle}
+        aria-label="색상 선택기"
+      />
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          border: "1px solid #e2e8f0",
+          borderRadius: 5,
+          overflow: "hidden",
+          background: "#f8fafc",
+          height: 30,
+        }}
+      >
+        <span
+          style={{
+            padding: "0 5px 0 8px",
+            color: "#94a3b8",
+            fontSize: 13,
+            fontFamily: "monospace",
+            userSelect: "none",
+          }}
+        >
+          #
+        </span>
+        <input
+          id={id}
+          type="text"
+          value={hexText}
+          maxLength={6}
+          placeholder="000000"
+          onChange={(e) => setHexText(e.target.value.toUpperCase())}
+          onBlur={commitHex}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+          }}
+          style={{
+            height: "100%",
+            padding: "0 8px 0 0",
+            fontSize: 13,
+            fontFamily: "monospace",
+            color: "#1e293b",
+            background: "transparent",
+            border: "none",
+            outline: "none",
+            width: 68,
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+// ----- Shared sub-components -----
 
 function PanelHeader({ children }: { children: React.ReactNode }) {
   return (
@@ -184,7 +403,9 @@ function PanelHeader({ children }: { children: React.ReactNode }) {
           flexShrink: 0,
         }}
       />
-      <span style={{ fontSize: 12, fontWeight: 600, color: "#1e293b" }}>{children} 속성</span>
+      <span style={{ fontSize: 12, fontWeight: 600, color: "#1e293b" }}>
+        {children} 속성
+      </span>
     </div>
   );
 }
@@ -192,7 +413,14 @@ function PanelHeader({ children }: { children: React.ReactNode }) {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-      <label style={{ fontSize: 11, fontWeight: 500, color: "#64748b", letterSpacing: "0.02em" }}>
+      <label
+        style={{
+          fontSize: 11,
+          fontWeight: 500,
+          color: "#64748b",
+          letterSpacing: "0.02em",
+        }}
+      >
         {label}
       </label>
       {children}
@@ -200,7 +428,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-// ── Shared styles ─────────────────────────────────────────────
+// ----- Styles ─────────────────────────────────────────────────
 
 const panelStyle: React.CSSProperties = {
   width: 220,
@@ -229,25 +457,56 @@ const inputStyle: React.CSSProperties = {
   outline: "none",
 };
 
-const textareaStyle: React.CSSProperties = {
-  width: "100%",
-  padding: "6px 8px",
+const selectStyle: React.CSSProperties = {
+  height: 30,
+  padding: "0 8px",
   fontSize: 13,
   color: "#1e293b",
   background: "#f8fafc",
   border: "1px solid #e2e8f0",
   borderRadius: 5,
   outline: "none",
-  resize: "vertical",
-  lineHeight: 1.5,
+  width: "100%",
+  cursor: "pointer",
 };
 
 const colorInputStyle: React.CSSProperties = {
   width: 32,
   height: 32,
-  padding: 2,
-  border: "1px solid #e2e8f0",
+  padding: 0,
+  border: "none",
   borderRadius: 6,
   cursor: "pointer",
   background: "white",
+  flexShrink: 0,
+};
+
+const styleButtonBase: React.CSSProperties = {
+  width: 30,
+  height: 30,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  fontSize: 13,
+  border: "1px solid #e2e8f0",
+  borderRadius: 5,
+  cursor: "pointer",
+  transition: "background 0.1s",
+  flexShrink: 0,
+};
+
+const secondaryButtonStyle: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  height: 32,
+  padding: "0 12px",
+  fontSize: 12,
+  fontWeight: 500,
+  color: "#374151",
+  background: "#f8fafc",
+  border: "1px solid #e2e8f0",
+  borderRadius: 6,
+  cursor: "pointer",
+  width: "100%",
 };

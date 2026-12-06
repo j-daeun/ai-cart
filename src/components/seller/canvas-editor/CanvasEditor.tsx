@@ -3,18 +3,30 @@
 /**
  * CanvasEditor — 편집기 루트 Client Component (ssr:false로 임포트)
  *
- * 최외곽 컨테이너: position:fixed inset:0 으로 루트 레이아웃 max-w-[480px] 탈출.
- * Konva Stage는 브라우저 환경에서만 작동하므로 이 컴포넌트는 반드시 ssr:false.
+ * T13 개편:
+ * - LeftPanel 추가 (텍스트·이미지·도형 추가 허브)
+ * - PropertyPanel을 스크롤 영역 밖(오른쪽)으로 이동
+ * - ContextMenu(우클릭 메뉴), Toast, 인라인 텍스트 편집 오버레이 추가
  */
 
 import { useEffect, useRef, useState } from "react";
 import { useEditorStore, isEditorLocked } from "@/lib/canvas-editor/store";
-import { addImage, clearImages } from "@/lib/canvas-editor/imageStore";
-import { CANVAS_WIDTH, CANVAS_MIN_HEIGHT, CANVAS_MAX_HEIGHT, CANVAS_INITIAL_HEIGHT } from "@/lib/canvas-editor/constants";
+import { addImage, clearImages, getImageUrl } from "@/lib/canvas-editor/imageStore";
+import {
+  CANVAS_WIDTH,
+  CANVAS_MIN_HEIGHT,
+  CANVAS_MAX_HEIGHT,
+  CANVAS_INITIAL_HEIGHT,
+  TEXT_LINE_HEIGHT_RATIO,
+} from "@/lib/canvas-editor/constants";
+import type { CanvasElement, TextSpan } from "@/lib/canvas-editor/types";
 import type { ExportSession } from "@/lib/canvas-editor/types";
 import EditorToolbar from "./EditorToolbar";
 import KonvaStage from "./KonvaStage";
 import PropertyPanel from "./PropertyPanel";
+import LeftPanel from "./LeftPanel";
+import ContextMenu from "./ContextMenu";
+import Toast, { type ToastItem } from "./Toast";
 import CanvasResizeHandle from "./CanvasResizeHandle";
 import ExportOverlay from "./ExportOverlay";
 import { runExportPipeline } from "@/lib/canvas-editor/exportPipeline";
@@ -22,9 +34,70 @@ import { runExportPipeline } from "@/lib/canvas-editor/exportPipeline";
 interface Props {
   productId: string;
   uploadToken: string;
+  productName: string;
 }
 
-export default function CanvasEditor({ productId, uploadToken }: Props) {
+// ----- Span ↔ HTML helpers for inline editing -----
+
+function spansToHtml(spans: TextSpan[]): string {
+  return spans
+    .map((s) => {
+      let text = s.text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/\n/g, "<br>");
+      if (s.strikethrough) text = `<s>${text}</s>`;
+      if (s.underline) text = `<u>${text}</u>`;
+      if (s.italic) text = `<em>${text}</em>`;
+      if (s.bold) text = `<strong>${text}</strong>`;
+      return text;
+    })
+    .join("");
+}
+
+function htmlToSpans(html: string): TextSpan[] {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(`<div>${html}</div>`, "text/html");
+  const result: TextSpan[] = [];
+
+  function walk(node: Node, style: Omit<TextSpan, "text">) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = node.textContent ?? "";
+      if (text) result.push({ text, ...style });
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    const el = node as Element;
+    const tag = el.tagName.toLowerCase();
+
+    if (tag === "br") {
+      result.push({ text: "\n" });
+      return;
+    }
+
+    const newStyle = { ...style };
+    if (tag === "strong" || tag === "b") newStyle.bold = true;
+    if (tag === "em" || tag === "i") newStyle.italic = true;
+    if (tag === "u") newStyle.underline = true;
+    if (tag === "s" || tag === "del" || tag === "strike") newStyle.strikethrough = true;
+
+    // Block elements (div/p) start a new paragraph
+    const isBlock = tag === "div" || tag === "p";
+    if (isBlock && result.length > 0) {
+      result.push({ text: "\n" });
+    }
+
+    node.childNodes.forEach((child) => walk(child, newStyle));
+  }
+
+  doc.querySelector("div")?.childNodes.forEach((child) => walk(child, {}));
+  return result.length > 0 ? result : [{ text: "" }];
+}
+
+// ----- Main component -----
+
+export default function CanvasEditor({ productId, uploadToken, productName }: Props) {
   const store = useEditorStore();
   const {
     elements,
@@ -45,26 +118,48 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
     canUndo,
     canRedo,
     setExportSession,
-    updateExportStage,
     clearDirty,
     reset,
+    replaceElementImage,
   } = store;
 
   const isLocked = isEditorLocked(exportSession);
   const stageRef = useRef<import("konva/lib/Stage").Stage | null>(null);
   const scrollWrapperRef = useRef<HTMLDivElement>(null);
   const canvasColumnRef = useRef<HTMLDivElement>(null);
+  const editOverlayRef = useRef<HTMLDivElement | null>(null);
+
   const [fontReady, setFontReady] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
+  const [leftPanelOpen, setLeftPanelOpen] = useState(true);
+  const [contextMenu, setContextMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
   const resultRef = useRef<HTMLAnchorElement | null>(null);
   const retryRef = useRef<HTMLButtonElement | null>(null);
 
-  // T007: Noto Sans KR 폰트 로딩 완료 후 편집기 렌더 (plan.md §Plan-Level Decisions)
+  // Derived: currently selected element
+  const selectedElement = selectedId !== null
+    ? elements.find((e) => e.id === selectedId) ?? null
+    : null;
+
+  // Toast helper (auto-dismiss after 3s)
+  function showToast(message: string, type: ToastItem["type"] = "info") {
+    const id = crypto.randomUUID();
+    setToasts((prev) => [...prev, { id, message, type }]);
+    setTimeout(
+      () => setToasts((prev) => prev.filter((t) => t.id !== id)),
+      3000,
+    );
+  }
+
+  // Font loading (Noto Sans KR must be ready before canvas renders)
   useEffect(() => {
     document.fonts.load('16px "Noto Sans KR"').then(() => setFontReady(true));
   }, []);
 
-  // Cleanup on unmount: revoke all object URLs (U2 fix)
+  // Cleanup on unmount
   useEffect(() => {
     reset();
     return () => {
@@ -72,29 +167,25 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
     };
   }, [reset]);
 
-  // Fit canvas height to viewport once toolbar is rendered (no initial scroll)
+  // Fit canvas height to viewport once toolbar is rendered
   useEffect(() => {
     if (!fontReady) return;
     const wrapper = scrollWrapperRef.current;
     const column = canvasColumnRef.current;
     if (!wrapper || !column) return;
 
-    // available = scroll wrapper's visible height (excludes overflow)
     const available = wrapper.clientHeight;
-    // columnOverhead = everything in the canvas column except canvasHeight itself:
-    //   border, margin collapse of resize handle, resize handle content, etc.
-    // Measured directly from DOM so no guessing about box model quirks.
     const columnOverhead = column.offsetHeight - CANVAS_INITIAL_HEIGHT;
     const paddingHeight = 32; // 16px top + 16px bottom padding of centering div
 
     const fittedHeight = Math.max(
       CANVAS_MIN_HEIGHT,
-      Math.min(CANVAS_MAX_HEIGHT, available - columnOverhead - paddingHeight)
+      Math.min(CANVAS_MAX_HEIGHT, available - columnOverhead - paddingHeight),
     );
     useEditorStore.setState({ canvasHeight: fittedHeight });
   }, [fontReady]);
 
-  // Leave warning (FR-023, US3)
+  // Leave warning
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
       const shouldWarn =
@@ -107,26 +198,24 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
     return () => window.removeEventListener("beforeunload", handler);
   }, [isDirty, exportSession]);
 
-  // Keyboard shortcuts (FR-018, FR-025, FR-015, FR-035)
+  // Keyboard shortcuts
   useEffect(() => {
     let arrowDebounceTimer: ReturnType<typeof setTimeout> | null = null;
     let pendingArrowPush = false;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isLocked) return;
-      // Skip shortcuts when focus is in an input/textarea (e.g. PropertyPanel fields)
+      // Skip when focus is in a form field or inline text editor
       const active = document.activeElement;
       if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) return;
+      if (editingId !== null) return; // contentEditable overlay active
 
-      // Ctrl+Z: undo
       if (e.key === "z" && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
         e.preventDefault();
         undo();
         setStatusMessage("취소됨");
         return;
       }
-
-      // Ctrl+Shift+Z / Ctrl+Y: redo
       if (
         (e.key === "z" && (e.ctrlKey || e.metaKey) && e.shiftKey) ||
         (e.key === "y" && (e.ctrlKey || e.metaKey))
@@ -137,35 +226,27 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
         return;
       }
 
-      // Delete: delete selected element
-      if (e.key === "Delete" && selectedId) {
+      if (e.key === "Delete" && selectedId !== null) {
         e.preventDefault();
         const el = elements.find((el) => el.id === selectedId);
         if (el) setStatusMessage(`${getElementTypeName(el.type)} 삭제됨`);
         deleteElement(selectedId);
         return;
       }
-
-      // Arrow keys: move selected element 1px (FR-025)
       if (
-        selectedId &&
+        selectedId !== null &&
         ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)
       ) {
         e.preventDefault();
-        const el = elements.find((el) => el.id === selectedId);
-        if (!el) return;
-
-        let dx = 0;
-        let dy = 0;
+        let dx = 0, dy = 0;
         if (e.key === "ArrowLeft") dx = -1;
         if (e.key === "ArrowRight") dx = 1;
         if (e.key === "ArrowUp") dy = -1;
         if (e.key === "ArrowDown") dy = 1;
 
-        updateElement(selectedId, { x: el.x + dx, y: el.y + dy });
+        const el = elements.find((el) => el.id === selectedId);
+        if (el) updateElement(selectedId, { x: el.x + dx, y: el.y + dy });
         pendingArrowPush = true;
-
-        // 300ms debounce: keyup pushes history once per movement (U1 fix)
         if (arrowDebounceTimer) clearTimeout(arrowDebounceTimer);
       }
     };
@@ -175,7 +256,6 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
         pendingArrowPush &&
         ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)
       ) {
-        // Push history after 300ms of no arrow key activity
         arrowDebounceTimer = setTimeout(() => {
           if (pendingArrowPush) {
             store._pushHistory();
@@ -192,9 +272,31 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
       window.removeEventListener("keyup", handleKeyUp);
       if (arrowDebounceTimer) clearTimeout(arrowDebounceTimer);
     };
-  }, [isLocked, selectedId, elements, undo, redo, deleteElement, updateElement, store]);
+  }, [isLocked, selectedId, editingId, elements, undo, redo, deleteElement, updateElement, store]);
 
-  // Focus result/retry after export state change (FR-034)
+  // Initialize contentEditable overlay when editing starts
+  useEffect(() => {
+    if (!editingId || !editOverlayRef.current) return;
+    const el = elements.find((e) => e.id === editingId);
+    if (!el || el.type !== "text") return;
+
+    editOverlayRef.current.innerHTML = spansToHtml(el.spans);
+    editOverlayRef.current.focus();
+
+    // Move cursor to end
+    if (editOverlayRef.current.childNodes.length > 0) {
+      const range = document.createRange();
+      range.selectNodeContents(editOverlayRef.current);
+      range.collapse(false);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+    }
+    // Intentionally omitting elements from deps — only init once per editingId
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingId]);
+
+  // Focus result/retry after export state change
   useEffect(() => {
     if (exportSession?.stage === "done" && resultRef.current) {
       resultRef.current.focus();
@@ -202,6 +304,147 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
       retryRef.current.focus();
     }
   }, [exportSession?.stage]);
+
+  // ----- Element add handlers -----
+
+  function handleAddTitle() {
+    if (isLocked) return;
+    addElement({
+      id: crypto.randomUUID(),
+      type: "text",
+      x: Math.round(CANVAS_WIDTH / 2 - 150),
+      y: Math.round(canvasHeight / 2 - 25),
+      width: 300,
+      height: 50,
+      rotation: 0,
+      zIndex: elements.length,
+      spans: [{ text: "제목을 입력하세요" }],
+      fontSize: 36,
+      fontWeight: "700",
+      color: "#000000",
+    });
+    setStatusMessage("타이틀 텍스트 추가됨");
+  }
+
+  function handleAddBody() {
+    if (isLocked) return;
+    addElement({
+      id: crypto.randomUUID(),
+      type: "text",
+      x: Math.round(CANVAS_WIDTH / 2 - 150),
+      y: Math.round(canvasHeight / 2 - 11),
+      width: 300,
+      height: 22,
+      rotation: 0,
+      zIndex: elements.length,
+      spans: [{ text: "내용을 입력하세요" }],
+      fontSize: 16,
+      fontWeight: "400",
+      color: "#000000",
+    });
+    setStatusMessage("설명글 텍스트 추가됨");
+  }
+
+  function handleAddImage() {
+    if (isLocked) return;
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/jpeg,image/png,image/webp";
+    input.onchange = (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+        setStatusMessage("JPEG, PNG, WebP 파일만 추가할 수 있습니다.");
+        return;
+      }
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const imageId = crypto.randomUUID();
+        addImage(imageId, objectUrl);
+        const aspectRatio = img.naturalWidth / img.naturalHeight;
+        const maxSize = 400;
+        let w = img.naturalWidth;
+        let h = img.naturalHeight;
+        if (w > maxSize || h > maxSize) {
+          if (w > h) {
+            w = maxSize;
+            h = Math.round(maxSize / aspectRatio);
+          } else {
+            h = maxSize;
+            w = Math.round(maxSize * aspectRatio);
+          }
+        }
+        addElement({
+          id: crypto.randomUUID(),
+          type: "image",
+          x: Math.round(CANVAS_WIDTH / 2 - w / 2),
+          y: Math.round(canvasHeight / 2 - h / 2),
+          width: w,
+          height: h,
+          rotation: 0,
+          zIndex: elements.length,
+          imageId,
+          aspectRatio,
+        });
+        setStatusMessage("이미지 추가됨");
+      };
+      img.src = objectUrl;
+    };
+    input.click();
+  }
+
+  function handleAddRect() {
+    if (isLocked) return;
+    addElement({
+      id: crypto.randomUUID(),
+      type: "rect",
+      x: Math.round(CANVAS_WIDTH / 2 - 100),
+      y: Math.round(canvasHeight / 2 - 50),
+      width: 200,
+      height: 100,
+      rotation: 0,
+      zIndex: elements.length,
+      color: "#9ca3af",
+    });
+    setStatusMessage("사각형 추가됨");
+  }
+
+  function handleAddCircle() {
+    if (isLocked) return;
+    addElement({
+      id: crypto.randomUUID(),
+      type: "circle",
+      x: Math.round(CANVAS_WIDTH / 2 - 50),
+      y: Math.round(canvasHeight / 2 - 50),
+      width: 100,
+      height: 100,
+      rotation: 0,
+      zIndex: elements.length,
+      color: "#9ca3af",
+    });
+    setStatusMessage("원형 추가됨");
+  }
+
+  function handleAddStar() {
+    if (isLocked) return;
+    addElement({
+      id: crypto.randomUUID(),
+      type: "star",
+      x: Math.round(CANVAS_WIDTH / 2 - 50),
+      y: Math.round(canvasHeight / 2 - 50),
+      width: 100,
+      height: 100,
+      rotation: 0,
+      zIndex: elements.length,
+      numPoints: 5,
+      innerRadiusRatio: 0.4,
+      color: "#9ca3af",
+    });
+    setStatusMessage("별 추가됨");
+  }
+
+  // ----- Export -----
 
   async function handleExport() {
     if (isLocked) return;
@@ -227,6 +470,8 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
     });
   }
 
+  // ----- Loading guard -----
+
   if (!fontReady) {
     return (
       <div
@@ -248,8 +493,17 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
     );
   }
 
+  // ----- Inline edit overlay position -----
+  const editingElement = editingId
+    ? (elements.find((e) => e.id === editingId) ?? null)
+    : null;
+  const stageRect = editingElement
+    ? stageRef.current?.container()?.getBoundingClientRect() ?? null
+    : null;
+
+  // ----- Render -----
+
   return (
-    // position:fixed inset:0 escapes root layout max-w-[480px] (I1 fix)
     <div
       style={{
         position: "fixed",
@@ -263,7 +517,7 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
         flexDirection: "column",
       }}
     >
-      {/* Status region for screen readers (FR-026, FR-034) */}
+      {/* Screen-reader status region */}
       <div role="status" aria-live="polite" className="sr-only">
         {statusMessage}
       </div>
@@ -272,119 +526,8 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
         isLocked={isLocked}
         canUndo={canUndo()}
         canRedo={canRedo()}
-        hasSelection={selectedId !== null}
-        onAddText={() => {
-          const id = crypto.randomUUID();
-          addElement({
-            id,
-            type: "text",
-            x: Math.round(CANVAS_WIDTH / 2 - 100),
-            y: Math.round(canvasHeight / 2 - 20),
-            width: 200,
-            height: 30,
-            rotation: 0,
-            zIndex: elements.length,
-            content: "텍스트 입력",
-            fontSize: 24,
-            color: "#000000",
-          });
-          setStatusMessage("텍스트 추가됨");
-        }}
-        onAddImage={() => {
-          const input = document.createElement("input");
-          input.type = "file";
-          input.accept = "image/jpeg,image/png,image/webp";
-          input.onchange = (e) => {
-            const file = (e.target as HTMLInputElement).files?.[0];
-            if (!file) return;
-            if (
-              !["image/jpeg", "image/png", "image/webp"].includes(file.type)
-            ) {
-              setStatusMessage("JPEG, PNG, WebP 파일만 추가할 수 있습니다.");
-              return;
-            }
-            const objectUrl = URL.createObjectURL(file);
-            const img = new Image();
-            img.onload = () => {
-              const imageId = crypto.randomUUID();
-              addImage(imageId, objectUrl);
-              const aspectRatio = img.naturalWidth / img.naturalHeight;
-              const maxSize = 400;
-              let w = img.naturalWidth;
-              let h = img.naturalHeight;
-              if (w > maxSize || h > maxSize) {
-                if (w > h) {
-                  w = maxSize;
-                  h = Math.round(maxSize / aspectRatio);
-                } else {
-                  h = maxSize;
-                  w = Math.round(maxSize * aspectRatio);
-                }
-              }
-              const id = crypto.randomUUID();
-              addElement({
-                id,
-                type: "image",
-                x: Math.round(CANVAS_WIDTH / 2 - w / 2),
-                y: Math.round(canvasHeight / 2 - h / 2),
-                width: w,
-                height: h,
-                rotation: 0,
-                zIndex: elements.length,
-                imageId,
-                aspectRatio,
-              });
-              setStatusMessage("이미지 추가됨");
-            };
-            img.src = objectUrl;
-          };
-          input.click();
-        }}
-        onAddRect={() => {
-          const id = crypto.randomUUID();
-          addElement({
-            id,
-            type: "rect",
-            x: Math.round(CANVAS_WIDTH / 2 - 100),
-            y: Math.round(canvasHeight / 2 - 50),
-            width: 200,
-            height: 100,
-            rotation: 0,
-            zIndex: elements.length,
-            color: "#4A90E2",
-          });
-          setStatusMessage("사각형 추가됨");
-        }}
-        onDelete={() => {
-          if (!selectedId) return;
-          const el = elements.find((el) => el.id === selectedId);
-          if (el) setStatusMessage(`${getElementTypeName(el.type)} 삭제됨`);
-          deleteElement(selectedId);
-        }}
-        onBringForward={() => {
-          if (selectedId) {
-            bringForward(selectedId);
-            setStatusMessage("앞으로 이동됨");
-          }
-        }}
-        onSendBackward={() => {
-          if (selectedId) {
-            sendBackward(selectedId);
-            setStatusMessage("뒤로 이동됨");
-          }
-        }}
-        onBringToFront={() => {
-          if (selectedId) {
-            bringToFront(selectedId);
-            setStatusMessage("맨 앞으로 이동됨");
-          }
-        }}
-        onSendToBack={() => {
-          if (selectedId) {
-            sendToBack(selectedId);
-            setStatusMessage("맨 뒤로 이동됨");
-          }
-        }}
+        productName={productName}
+        productId={productId}
         onUndo={() => {
           undo();
           setStatusMessage("취소됨");
@@ -396,17 +539,44 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
         onExport={handleExport}
       />
 
-      {/*
-        Scroll area: min-height:0 필수 — flex item 기본값 auto는 콘텐츠 높이로
-        팽창하여 뷰포트를 넘침. 0으로 설정해야 overflow:auto가 실제로 동작함.
-        스크롤바는 이 full-width flex item의 오른쪽 끝 = 뷰포트 오른쪽 끝.
-      */}
+      {/* Main area: LeftPanel | Scroll(canvas) | PropertyPanel */}
       <div
-        ref={scrollWrapperRef}
-        style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", background: "#f1f5f9" }}
+        style={{
+          flex: 1,
+          minHeight: 0,
+          display: "flex",
+          flexDirection: "row",
+        }}
       >
-        <div style={{ display: "flex", justifyContent: "center", padding: "20px" }}>
-          <div style={{ display: "flex", gap: "16px", alignItems: "flex-start" }}>
+        <LeftPanel
+          isOpen={leftPanelOpen}
+          onToggle={() => setLeftPanelOpen((v) => !v)}
+          isLocked={isLocked}
+          onAddTitle={handleAddTitle}
+          onAddBody={handleAddBody}
+          onAddImage={handleAddImage}
+          onAddRect={handleAddRect}
+          onAddCircle={handleAddCircle}
+          onAddStar={handleAddStar}
+        />
+
+        {/*
+          Scroll area: minHeight:0 필수.
+          overflowX:hidden prevents horizontal scroll from PropertyPanel offset.
+        */}
+        <div
+          ref={scrollWrapperRef}
+          style={{
+            flex: 1,
+            minHeight: 0,
+            overflowY: "auto",
+            overflowX: "hidden",
+            background: "#f1f5f9",
+          }}
+        >
+          <div
+            style={{ display: "flex", justifyContent: "center", padding: "16px" }}
+          >
             <div ref={canvasColumnRef}>
               <KonvaStage
                 stageRef={stageRef}
@@ -414,22 +584,33 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
                 canvasHeight={canvasHeight}
                 selectedId={selectedId}
                 isLocked={isLocked}
+                editingId={editingId}
                 onSelect={(id) => {
+                  setContextMenu(null);
                   setSelectedId(id);
-                  // Focus stage container so keyboard shortcuts work immediately (works for all element types)
-                  stageRef.current?.container()?.focus();
-                  if (id) {
+                  if (id !== null) {
+                    stageRef.current?.container()?.focus();
                     const el = elements.find((e) => e.id === id);
                     if (el) setStatusMessage(`${getElementTypeName(el.type)} 선택됨`);
                   }
                 }}
                 onDragEnd={(id, x, y) => {
-                  updateElement(id, { x, y });
+                  // Push BEFORE update so undo restores the pre-drag position
                   store._pushHistory();
+                  updateElement(id, { x, y });
                 }}
                 onTransformEnd={(id, updates) => {
-                  updateElement(id, updates);
+                  // Push BEFORE update so undo restores the pre-transform state
                   store._pushHistory();
+                  updateElement(id, updates);
+                }}
+                onContextMenu={(id, x, y) => {
+                  if (selectedId !== id) setSelectedId(id);
+                  setContextMenu({ id, x, y });
+                }}
+                onStartEdit={(id) => {
+                  setEditingId(id);
+                  setSelectedId(id);
                 }}
               />
               <CanvasResizeHandle
@@ -437,23 +618,78 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
                 isLocked={isLocked}
               />
             </div>
-
-            {/* Always rendered with fixed width to prevent canvas from shifting */}
-            <div style={{ visibility: selectedId ? "visible" : "hidden", width: 220 }}>
-              <PropertyPanel
-                element={elements.find((e) => e.id === selectedId) ?? null}
-                onUpdate={(updates) => {
-                  if (selectedId) {
-                    updateElement(selectedId, updates);
-                    store._pushHistory();
-                    setStatusMessage("속성 변경됨");
-                  }
-                }}
-              />
-            </div>
           </div>
         </div>
+
+        {/* PropertyPanel: always takes 220px; hidden when no selection */}
+        <div
+          style={{
+            visibility: selectedId !== null ? "visible" : "hidden",
+            width: 220,
+            flexShrink: 0,
+          }}
+        >
+          <PropertyPanel
+            element={selectedElement}
+            isEditing={editingId !== null && editingId === selectedId}
+            onUpdate={(updates) => {
+              if (selectedId === null) return;
+              updateElement(selectedId, updates);
+              store._pushHistory();
+              setStatusMessage("속성 변경됨");
+            }}
+            onShowToast={(msg, type) => showToast(msg, type)}
+            onReplaceImage={(objectUrl) => {
+              if (selectedElement?.type === "image") {
+                replaceElementImage(selectedElement.id, objectUrl);
+                setStatusMessage("이미지 교체됨");
+              }
+            }}
+          />
+        </div>
       </div>
+
+      {/* Context menu (position:fixed via ContextMenu component) */}
+      {contextMenu && (
+        <ContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          onClose={() => setContextMenu(null)}
+          onDelete={() => {
+            const el = elements.find((e) => e.id === contextMenu.id);
+            if (el) setStatusMessage(`${getElementTypeName(el.type)} 삭제됨`);
+            deleteElement(contextMenu.id);
+          }}
+          onDuplicate={() => {
+            const src = elements.find((e) => e.id === contextMenu.id);
+            if (!src) return;
+            const newEl = {
+              ...src,
+              id: crypto.randomUUID(),
+              x: src.x + 20,
+              y: src.y + 20,
+            } as CanvasElement;
+            addElement(newEl);
+            setStatusMessage("복제됨");
+          }}
+          onBringForward={() => {
+            bringForward(contextMenu.id);
+            setStatusMessage("앞으로 이동됨");
+          }}
+          onSendBackward={() => {
+            sendBackward(contextMenu.id);
+            setStatusMessage("뒤로 이동됨");
+          }}
+          onBringToFront={() => {
+            bringToFront(contextMenu.id);
+            setStatusMessage("맨 앞으로 이동됨");
+          }}
+          onSendToBack={() => {
+            sendToBack(contextMenu.id);
+            setStatusMessage("맨 뒤로 이동됨");
+          }}
+        />
+      )}
 
       <ExportOverlay
         exportSession={exportSession}
@@ -462,34 +698,77 @@ export default function CanvasEditor({ productId, uploadToken }: Props) {
         retryRef={retryRef}
         onRetry={handleExport}
       />
+
+      <Toast
+        toasts={toasts}
+        onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+      />
+
+      {/* Inline text edit overlay (contentEditable) */}
+      {editingElement?.type === "text" && stageRect && (
+        <div
+          key={editingId}
+          ref={editOverlayRef}
+          contentEditable
+          suppressContentEditableWarning
+          aria-label="텍스트 인라인 편집"
+          style={{
+            position: "fixed",
+            left: stageRect.left + editingElement.x,
+            top: stageRect.top + editingElement.y,
+            width: editingElement.width,
+            minHeight: editingElement.fontSize * TEXT_LINE_HEIGHT_RATIO,
+            fontSize: editingElement.fontSize,
+            fontFamily: '"Noto Sans KR", sans-serif',
+            fontWeight: editingElement.fontWeight,
+            color: editingElement.color,
+            lineHeight: TEXT_LINE_HEIGHT_RATIO,
+            outline: "2px solid #6366f1",
+            background: "rgba(255,255,255,0.97)",
+            padding: 0,
+            margin: 0,
+            zIndex: 60,
+            whiteSpace: "pre-wrap",
+            wordBreak: "break-word",
+            boxSizing: "border-box",
+          }}
+          onBlur={(e) => {
+            const html = e.currentTarget.innerHTML;
+            const newSpans = htmlToSpans(html);
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            updateElement(editingId as string, { spans: newSpans } as any);
+            store._pushHistory();
+            setEditingId(null);
+            setStatusMessage("텍스트 편집됨");
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.currentTarget.blur();
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
 
 function getElementTypeName(type: string): string {
   switch (type) {
-    case "text":
-      return "텍스트";
-    case "image":
-      return "이미지";
-    case "rect":
-      return "사각형";
-    default:
-      return "요소";
+    case "text": return "텍스트";
+    case "image": return "이미지";
+    case "rect": return "사각형";
+    case "circle": return "원형";
+    case "star": return "별";
+    default: return "요소";
   }
 }
 
 function getExportStatusMessage(session: ExportSession): string {
   switch (session.stage) {
-    case "generating":
-      return "이미지를 만드는 중입니다...";
-    case "uploading":
-      return "이미지를 올리는 중입니다...";
-    case "processing":
-      return "이미지를 처리하는 중입니다...";
-    case "done":
-      return "내보내기 완료! 상품 상세 화면에서 확인하세요.";
-    case "failed":
-      return "내보내기 실패. 다시 시도해주세요.";
+    case "generating": return "이미지를 만드는 중입니다...";
+    case "uploading": return "이미지를 올리는 중입니다...";
+    case "processing": return "이미지를 처리하는 중입니다...";
+    case "done": return "내보내기 완료! 상품 상세 화면에서 확인하세요.";
+    case "failed": return "내보내기 실패. 다시 시도해주세요.";
   }
 }

@@ -6,16 +6,26 @@ export interface ElementBase {
   x: number // absolute position within canvas (px)
   y: number
   width: number // absolute pixel value (>= ELEMENT_MIN_SIZE). For text: text box width
-  height: number // absolute pixel value (>= ELEMENT_MIN_SIZE). For text: auto-calculated by Konva
+  height: number // absolute pixel value (>= ELEMENT_MIN_SIZE). For text: auto-calculated from rich text layout
   rotation: number // default 0 (rotation feature is out of scope)
   zIndex: number // lower = further back
+}
+
+/** Rich text run — a contiguous span with the same inline style */
+export interface TextSpan {
+  text: string
+  bold?: boolean
+  italic?: boolean
+  underline?: boolean
+  strikethrough?: boolean
 }
 
 /** Text element */
 export interface TextElement extends ElementBase {
   type: 'text'
-  content: string
-  fontSize: number // px
+  spans: TextSpan[] // rich text content
+  fontSize: number // px, applies to all spans
+  fontWeight: '300' | '400' | '700' // whole-element weight (300=light, 400=normal, 700=bold)
   color: string // CSS hex color (e.g. "#000000")
 }
 
@@ -32,7 +42,26 @@ export interface RectElement extends ElementBase {
   color: string // CSS hex color (e.g. "#4A90E2")
 }
 
-export type CanvasElement = TextElement | ImageElement | RectElement
+/** Circle / Ellipse element */
+export interface CircleElement extends ElementBase {
+  type: 'circle'
+  color: string // CSS hex color
+}
+
+/** Star element */
+export interface StarElement extends ElementBase {
+  type: 'star'
+  numPoints: number // number of star points, default 5
+  innerRadiusRatio: number // innerRadius = outerRadius × ratio, default 0.4
+  color: string // CSS hex color
+}
+
+export type CanvasElement =
+  | TextElement
+  | ImageElement
+  | RectElement
+  | CircleElement
+  | StarElement
 
 /** Canvas snapshot — unit of history (data-model.md §3) */
 export interface CanvasSnapshot {
