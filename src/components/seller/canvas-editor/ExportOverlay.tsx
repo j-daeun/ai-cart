@@ -48,9 +48,11 @@ export default function ExportOverlay({
         <a
           ref={resultRef}
           href={`/products/${productId}`}
+          target="_blank"
+          rel="noopener noreferrer"
           className="inline-block px-4 py-2 bg-green-600 text-white text-sm rounded focus:outline-none focus:ring-2 focus:ring-green-500 hover:bg-green-700"
         >
-          상품 상세 화면 보기
+          상품 상세 화면 보기 ↗
         </a>
       </div>
     );
