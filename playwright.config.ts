@@ -49,6 +49,11 @@ export default defineConfig({
     url: "http://localhost:3000",
     reuseExistingServer: !process.env.CI,
     timeout: 300_000, // Windows dev 서버 초기 컴파일 여유 (120s → 300s)
+    // fake-pg 서버 컴포넌트가 런타임에 process.env를 읽으므로 서버 프로세스에 주입
+    env: {
+      NEXT_PUBLIC_PAYMENT_PROVIDER:
+        process.env.NEXT_PUBLIC_PAYMENT_PROVIDER ?? "fake",
+    },
   },
   // globalSetup: "./tests/e2e/global-setup.ts",
   // ↑ S3+ 가변 테이블(cart 등) 추가 시 주석 해제 — FR-009 2단계 초기화 (결정 메모 U3)

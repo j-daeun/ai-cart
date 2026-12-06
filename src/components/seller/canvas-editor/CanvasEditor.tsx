@@ -34,6 +34,11 @@ import Toast, { type ToastItem } from "./Toast";
 import CanvasResizeHandle from "./CanvasResizeHandle";
 import ExportOverlay from "./ExportOverlay";
 import { runExportPipeline } from "@/lib/canvas-editor/exportPipeline";
+import {
+  serializeCanvasState,
+  deserializeCanvasState,
+  type PersistedCanvasState,
+} from "@/lib/canvas-editor/canvasStatePersistence";
 
 interface Props {
   productId: string;
@@ -231,6 +236,39 @@ export default function CanvasEditor({ productId, uploadToken, productName }: Pr
     );
     useEditorStore.setState({ canvasHeight: fittedHeight });
   }, [fontReady]);
+
+  // Load persisted canvas state from DB (runs after font + viewport-fit)
+  useEffect(() => {
+    if (!fontReady) return;
+    let cancelled = false;
+
+    async function loadCanvasState() {
+      try {
+        const res = await fetch(
+          `/api/seller/products/${productId}/canvas?token=${encodeURIComponent(uploadToken)}`,
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as (PersistedCanvasState & { empty?: boolean }) | { empty: true };
+        if ("empty" in data && data.empty) return;
+        if (cancelled) return;
+        const state = data as PersistedCanvasState;
+        const { elements: loadedElements, canvasHeight: loadedHeight } =
+          deserializeCanvasState(state);
+        useEditorStore.setState({
+          elements: loadedElements,
+          canvasHeight: loadedHeight,
+          isDirty: false,
+        });
+      } catch {
+        // ignore — start with blank canvas
+      }
+    }
+
+    loadCanvasState();
+    return () => {
+      cancelled = true;
+    };
+  }, [fontReady, productId, uploadToken]);
 
   // Leave warning
   useEffect(() => {
@@ -538,6 +576,30 @@ export default function CanvasEditor({ productId, uploadToken, productName }: Pr
       return;
     }
     if (!stageRef.current) return;
+
+    // Save canvas state to DB so the editor can be resumed later.
+    // Non-fatal: a failure shows a toast but does not abort the PNG export.
+    try {
+      const state = await serializeCanvasState(elements, canvasHeight);
+      const res = await fetch(`/api/seller/products/${productId}/canvas`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: uploadToken, state }),
+      });
+      if (!res.ok) {
+        showToast("캔버스 상태 저장 실패. PNG는 계속 내보냅니다.", "error");
+      }
+    } catch {
+      showToast("캔버스 상태 저장 실패. PNG는 계속 내보냅니다.", "error");
+    }
+
+    // Deselect all before capture so Transformer handles don't appear in the PNG.
+    // Two rAF ticks: first lets React re-render + react-konva reconcile,
+    // second lets Konva redraw the layer without the transformer.
+    setSelectedIds([]);
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
 
     await runExportPipeline({
       stage: stageRef.current,
