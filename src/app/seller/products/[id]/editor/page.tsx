@@ -53,6 +53,7 @@ export default async function SellerEditorPage({ params, searchParams }: Props) 
     <CanvasEditor
       productId={productId}
       uploadToken={token as string}
+      productName={product.name}
     />
   );
 }

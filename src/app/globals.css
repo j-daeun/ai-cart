@@ -6,3 +6,19 @@
  * min-width 강제는 스크롤바 15px로 인한 오버플로를 유발하므로 사용하지 않음.
  * 레이아웃 자체가 콘텐츠를 360px 안에 맞도록 설계됨.
  */
+
+/*
+ * 편집기 PropertyPanel — 색상 선택기 inner swatch 패딩 제거
+ * input[type="color"]의 frame 느낌을 없애고 색상이 박스를 꽉 채우도록 처리.
+ */
+input[type="color"].color-swatch-full::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+input[type="color"].color-swatch-full::-webkit-color-swatch {
+  border: none;
+  border-radius: 5px;
+}
+input[type="color"].color-swatch-full::-moz-color-swatch {
+  border: none;
+  border-radius: 5px;
+}
