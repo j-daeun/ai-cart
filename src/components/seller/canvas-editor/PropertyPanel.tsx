@@ -440,7 +440,10 @@ function HexColorField({
           onChange={(e) => setHexText(e.target.value.toUpperCase())}
           onBlur={commitHex}
           onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Enter") {
+              e.preventDefault(); // prevent Enter keypress from reaching contentEditable after blur
+              e.currentTarget.blur();
+            }
           }}
           style={{
             height: "100%",

@@ -696,10 +696,12 @@ export default function CanvasEditor({ productId, uploadToken, productName }: Pr
                   updateElement(id, { x, y });
                 }}
                 onTransformEnd={(id, updates) => {
-                  // Push BEFORE update so undo restores the pre-transform state
-                  store._pushHistory();
+                  // Single-select: push history before update (pre-transform state).
+                  // Multi-select: history is already pushed via onMultiTransformStart.
+                  if (selectedIds.length <= 1) store._pushHistory();
                   updateElement(id, updates);
                 }}
+                onMultiTransformStart={() => store._pushHistory()}
                 onContextMenu={(id, x, y) => {
                   if (!selectedIds.includes(id)) setSelectedIds([id]);
                   setContextMenu({ id, x, y });

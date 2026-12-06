@@ -48,6 +48,7 @@ interface Props {
   onStartEdit: (id: string) => void;
   onMultiDragEnd: (ids: string[], dx: number, dy: number) => void;
   onMarqueeEnd: (ids: string[]) => void;
+  onMultiTransformStart: () => void;
 }
 
 // ----- Text layout helpers -----
@@ -225,6 +226,7 @@ export default function KonvaStage({
   onStartEdit,
   onMultiDragEnd,
   onMarqueeEnd,
+  onMultiTransformStart,
 }: Props) {
   const transformerRef = useRef<Konva.Transformer | null>(null);
   const nodesRef = useRef<Map<string, Konva.Node>>(new Map());
@@ -302,10 +304,14 @@ export default function KonvaStage({
         };
       });
     } else {
-      // Multi-select: show combined bounding box, disable resize handles
-      tr.enabledAnchors([]);
-      tr.keepRatio(false);
-      tr.boundBoxFunc((_, newBox) => newBox);
+      // Multi-select: corner anchors with proportional scaling
+      tr.enabledAnchors(["top-left", "top-right", "bottom-left", "bottom-right"]);
+      tr.keepRatio(true);
+      tr.boundBoxFunc((_, newBox) => ({
+        ...newBox,
+        width: Math.max(ELEMENT_MIN_SIZE, newBox.width),
+        height: Math.max(ELEMENT_MIN_SIZE, newBox.height),
+      }));
     }
 
     tr.nodes(nodes);
@@ -415,7 +421,13 @@ export default function KonvaStage({
             listening={false}
           />
         )}
-        <Transformer ref={transformerRef} />
+        <Transformer
+          ref={transformerRef}
+          onTransformStart={() => {
+            // Push history once before multi-select transform begins
+            if (selectedIds.length > 1) onMultiTransformStart();
+          }}
+        />
       </Layer>
     </Stage>
   );
@@ -544,7 +556,7 @@ function ElementNode({
           node.scaleY(1);
           node.width(newWidth);
           node.height(newHeight);
-          onTransformEnd({ width: newWidth, height: newHeight });
+          onTransformEnd({ x: Math.round(node.x()), y: Math.round(node.y()), width: newWidth, height: newHeight });
         }}
       />
     );
@@ -588,7 +600,8 @@ function ElementNode({
           node.scaleY(1);
           node.radiusX(newWidth / 2);
           node.radiusY(newHeight / 2);
-          onTransformEnd({ width: newWidth, height: newHeight });
+          // Ellipse stores center in Konva; convert to top-left for store
+          onTransformEnd({ x: Math.round(node.x() - newWidth / 2), y: Math.round(node.y() - newHeight / 2), width: newWidth, height: newHeight });
         }}
       />
     );
@@ -633,7 +646,8 @@ function ElementNode({
           node.outerRadius(newOuter);
           node.innerRadius(newOuter * element.innerRadiusRatio);
           const newSize = Math.round(newOuter * 2);
-          onTransformEnd({ width: newSize, height: newSize });
+          // Star stores center in Konva; convert to top-left for store
+          onTransformEnd({ x: Math.round(node.x() - newSize / 2), y: Math.round(node.y() - newSize / 2), width: newSize, height: newSize });
         }}
       />
     );
@@ -737,10 +751,11 @@ function RichTextNode({
       onDragMove={(e) => onDragMove(e.target.x(), e.target.y())}
       onDragEnd={(e) => onDragEnd(e.target.x(), e.target.y())}
       onTransform={(e) => {
-        // Normalize width scale in real-time so text doesn't stretch (FR-038)
+        // Normalize scale in real-time so text doesn't stretch (FR-038)
         const node = e.target as unknown as Konva.Group;
         const newWidth = Math.max(ELEMENT_MIN_SIZE, node.width() * node.scaleX());
         node.scaleX(1);
+        node.scaleY(1);
         node.width(newWidth);
       }}
       onTransformEnd={(e) => {
@@ -752,7 +767,7 @@ function RichTextNode({
         node.scaleX(1);
         node.scaleY(1);
         node.width(newWidth);
-        onTransformEnd({ width: newWidth });
+        onTransformEnd({ x: Math.round(node.x()), width: newWidth });
       }}
     >
       {/* Transparent rect anchors the Group bounding box for Transformer.
@@ -861,7 +876,7 @@ function ImageNode({
         node.scaleY(1);
         node.width(newWidth);
         node.height(newHeight);
-        onTransformEnd({ width: newWidth, height: newHeight });
+        onTransformEnd({ x: Math.round(node.x()), y: Math.round(node.y()), width: newWidth, height: newHeight });
       }}
     />
   );
