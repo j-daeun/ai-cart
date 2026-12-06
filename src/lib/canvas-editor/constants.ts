@@ -1,0 +1,10 @@
+// Canvas editor constants (data-model.md §1)
+// CANVAS_MAX_HEIGHT = S4 MAX_HEIGHT(15000) ÷ EXPORT_PIXEL_RATIO(2)
+export const CANVAS_WIDTH = 860 // px, fixed (FR-003)
+export const CANVAS_INITIAL_HEIGHT = 1200 // px (FR-004)
+export const CANVAS_MIN_HEIGHT = 400 // px (FR-004)
+export const CANVAS_MAX_HEIGHT = 7500 // px (FR-004)
+export const ELEMENT_MIN_SIZE = 8 // px (FR-037)
+export const HISTORY_MAX_STEPS = 50 // steps (FR-016)
+export const EXPORT_PIXEL_RATIO = 2 // PNG export resolution multiplier (FR-019)
+export const TEXT_LINE_HEIGHT_RATIO = 1.4 // rich text line height = fontSize × ratio
