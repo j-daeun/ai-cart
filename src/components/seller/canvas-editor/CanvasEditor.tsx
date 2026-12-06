@@ -7,6 +7,10 @@
  * - LeftPanel 추가 (텍스트·이미지·도형 추가 허브)
  * - PropertyPanel을 스크롤 영역 밖(오른쪽)으로 이동
  * - ContextMenu(우클릭 메뉴), Toast, 인라인 텍스트 편집 오버레이 추가
+ *
+ * S3 다중선택:
+ * - selectedIds: string[] (store), clipboard ref
+ * - Ctrl+C/V/D, Shift+클릭 토글, onMultiDragEnd, onMarqueeEnd
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -95,6 +99,22 @@ function htmlToSpans(html: string): TextSpan[] {
   return result.length > 0 ? result : [{ text: "" }];
 }
 
+// ----- Paste helper -----
+
+function buildPastedElements(src: CanvasElement[], offsetPx = 20): CanvasElement[] {
+  return src.map((el) => {
+    const newId = crypto.randomUUID();
+    if (el.type === "image") {
+      // Create independent imageStore entry so deleting original doesn't break copy
+      const url = getImageUrl(el.imageId);
+      const newImageId = crypto.randomUUID();
+      if (url) addImage(newImageId, url);
+      return { ...el, id: newId, x: el.x + offsetPx, y: el.y + offsetPx, imageId: newImageId } as CanvasElement;
+    }
+    return { ...el, id: newId, x: el.x + offsetPx, y: el.y + offsetPx };
+  });
+}
+
 // ----- Main component -----
 
 export default function CanvasEditor({ productId, uploadToken, productName }: Props) {
@@ -102,13 +122,15 @@ export default function CanvasEditor({ productId, uploadToken, productName }: Pr
   const {
     elements,
     canvasHeight,
-    selectedId,
+    selectedIds,
     isDirty,
     exportSession,
     addElement,
+    addElements,
     updateElement,
     deleteElement,
-    setSelectedId,
+    deleteElements,
+    setSelectedIds,
     bringForward,
     sendBackward,
     bringToFront,
@@ -136,13 +158,14 @@ export default function CanvasEditor({ productId, uploadToken, productName }: Pr
   const [editingId, setEditingId] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
+  // Clipboard stored in ref to avoid stale closures in keyboard handler
+  const clipboardRef = useRef<CanvasElement[] | null>(null);
+
   const resultRef = useRef<HTMLAnchorElement | null>(null);
   const retryRef = useRef<HTMLButtonElement | null>(null);
 
-  // Derived: currently selected element
-  const selectedElement = selectedId !== null
-    ? elements.find((e) => e.id === selectedId) ?? null
-    : null;
+  // Derived: currently selected element objects
+  const selectedElements = elements.filter((e) => selectedIds.includes(e.id));
 
   // Toast helper (auto-dismiss after 3s)
   function showToast(message: string, type: ToastItem["type"] = "info") {
@@ -226,15 +249,51 @@ export default function CanvasEditor({ productId, uploadToken, productName }: Pr
         return;
       }
 
-      if (e.key === "Delete" && selectedId !== null) {
+      // Ctrl+C: copy selected elements
+      if (e.key === "c" && (e.ctrlKey || e.metaKey) && selectedIds.length > 0) {
+        // Let browser default for text; only intercept when canvas has focus
+        const active2 = document.activeElement;
+        if (active2 === stageRef.current?.container()) {
+          e.preventDefault();
+          clipboardRef.current = elements.filter((el) => selectedIds.includes(el.id));
+          setStatusMessage("복사됨");
+          return;
+        }
+      }
+      // Ctrl+V: paste
+      if (e.key === "v" && (e.ctrlKey || e.metaKey) && clipboardRef.current && clipboardRef.current.length > 0) {
+        const active2 = document.activeElement;
+        if (active2 === stageRef.current?.container()) {
+          e.preventDefault();
+          const newEls = buildPastedElements(clipboardRef.current);
+          addElements(newEls);
+          setStatusMessage("붙여넣기됨");
+          return;
+        }
+      }
+      // Ctrl+D: duplicate
+      if (e.key === "d" && (e.ctrlKey || e.metaKey) && selectedIds.length > 0) {
         e.preventDefault();
-        const el = elements.find((el) => el.id === selectedId);
-        if (el) setStatusMessage(`${getElementTypeName(el.type)} 삭제됨`);
-        deleteElement(selectedId);
+        const src = elements.filter((el) => selectedIds.includes(el.id));
+        const newEls = buildPastedElements(src);
+        addElements(newEls);
+        setStatusMessage("복제됨");
+        return;
+      }
+
+      if (e.key === "Delete" && selectedIds.length > 0) {
+        e.preventDefault();
+        if (selectedIds.length === 1) {
+          const el = elements.find((el) => el.id === selectedIds[0]);
+          if (el) setStatusMessage(`${getElementTypeName(el.type)} 삭제됨`);
+        } else {
+          setStatusMessage(`${selectedIds.length}개 요소 삭제됨`);
+        }
+        deleteElements(selectedIds);
         return;
       }
       if (
-        selectedId !== null &&
+        selectedIds.length > 0 &&
         ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)
       ) {
         e.preventDefault();
@@ -244,8 +303,10 @@ export default function CanvasEditor({ productId, uploadToken, productName }: Pr
         if (e.key === "ArrowUp") dy = -1;
         if (e.key === "ArrowDown") dy = 1;
 
-        const el = elements.find((el) => el.id === selectedId);
-        if (el) updateElement(selectedId, { x: el.x + dx, y: el.y + dy });
+        for (const id of selectedIds) {
+          const el = elements.find((el) => el.id === id);
+          if (el) updateElement(id, { x: el.x + dx, y: el.y + dy });
+        }
         pendingArrowPush = true;
         if (arrowDebounceTimer) clearTimeout(arrowDebounceTimer);
       }
@@ -272,7 +333,7 @@ export default function CanvasEditor({ productId, uploadToken, productName }: Pr
       window.removeEventListener("keyup", handleKeyUp);
       if (arrowDebounceTimer) clearTimeout(arrowDebounceTimer);
     };
-  }, [isLocked, selectedId, editingId, elements, undo, redo, deleteElement, updateElement, store]);
+  }, [isLocked, selectedIds, editingId, elements, undo, redo, deleteElements, updateElement, addElements, store]);
 
   // Initialize contentEditable overlay when editing starts
   useEffect(() => {
@@ -582,17 +643,28 @@ export default function CanvasEditor({ productId, uploadToken, productName }: Pr
                 stageRef={stageRef}
                 elements={elements}
                 canvasHeight={canvasHeight}
-                selectedId={selectedId}
+                selectedIds={selectedIds}
                 isLocked={isLocked}
                 editingId={editingId}
-                onSelect={(id) => {
+                onSelect={(id, shiftKey) => {
                   setContextMenu(null);
-                  setSelectedId(id);
-                  if (id !== null) {
-                    stageRef.current?.container()?.focus();
-                    const el = elements.find((e) => e.id === id);
-                    if (el) setStatusMessage(`${getElementTypeName(el.type)} 선택됨`);
+                  if (id === null) {
+                    setSelectedIds([]);
+                    return;
                   }
+                  if (shiftKey) {
+                    // Toggle selection
+                    setSelectedIds(
+                      selectedIds.includes(id)
+                        ? selectedIds.filter((i) => i !== id)
+                        : [...selectedIds, id],
+                    );
+                  } else {
+                    setSelectedIds([id]);
+                  }
+                  stageRef.current?.container()?.focus();
+                  const el = elements.find((e) => e.id === id);
+                  if (el) setStatusMessage(`${getElementTypeName(el.type)} 선택됨`);
                 }}
                 onDragEnd={(id, x, y) => {
                   // Push BEFORE update so undo restores the pre-drag position
@@ -605,12 +677,27 @@ export default function CanvasEditor({ productId, uploadToken, productName }: Pr
                   updateElement(id, updates);
                 }}
                 onContextMenu={(id, x, y) => {
-                  if (selectedId !== id) setSelectedId(id);
+                  if (!selectedIds.includes(id)) setSelectedIds([id]);
                   setContextMenu({ id, x, y });
                 }}
                 onStartEdit={(id) => {
                   setEditingId(id);
-                  setSelectedId(id);
+                  setSelectedIds([id]);
+                }}
+                onMultiDragEnd={(ids, dx, dy) => {
+                  store._pushHistory();
+                  for (const id of ids) {
+                    const el = elements.find((e) => e.id === id);
+                    if (el) {
+                      updateElement(id, {
+                        x: Math.round(el.x + dx),
+                        y: Math.round(el.y + dy),
+                      });
+                    }
+                  }
+                }}
+                onMarqueeEnd={(ids) => {
+                  setSelectedIds(ids);
                 }}
               />
               <CanvasResizeHandle
@@ -624,24 +711,34 @@ export default function CanvasEditor({ productId, uploadToken, productName }: Pr
         {/* PropertyPanel: always takes 220px; hidden when no selection */}
         <div
           style={{
-            visibility: selectedId !== null ? "visible" : "hidden",
+            visibility: selectedIds.length > 0 ? "visible" : "hidden",
             width: 220,
             flexShrink: 0,
           }}
         >
           <PropertyPanel
-            element={selectedElement}
-            isEditing={editingId !== null && editingId === selectedId}
-            onUpdate={(updates) => {
-              if (selectedId === null) return;
-              updateElement(selectedId, updates);
+            elements={selectedElements}
+            isEditing={editingId !== null && selectedIds.includes(editingId)}
+            onUpdate={(updates, targetType) => {
+              const eligibleIds = selectedElements
+                .filter((el) => {
+                  if (targetType === "text") return el.type === "text";
+                  if (targetType === "shape") return ["rect", "circle", "star"].includes(el.type);
+                  if (targetType === "image") return el.type === "image";
+                  return false;
+                })
+                .map((el) => el.id);
+              for (const id of eligibleIds) {
+                updateElement(id, updates);
+              }
               store._pushHistory();
               setStatusMessage("속성 변경됨");
             }}
             onShowToast={(msg, type) => showToast(msg, type)}
             onReplaceImage={(objectUrl) => {
-              if (selectedElement?.type === "image") {
-                replaceElementImage(selectedElement.id, objectUrl);
+              const imageEl = selectedElements.find((el) => el.type === "image");
+              if (imageEl) {
+                replaceElementImage(imageEl.id, objectUrl);
                 setStatusMessage("이미지 교체됨");
               }
             }}
@@ -656,20 +753,24 @@ export default function CanvasEditor({ productId, uploadToken, productName }: Pr
           y={contextMenu.y}
           onClose={() => setContextMenu(null)}
           onDelete={() => {
-            const el = elements.find((e) => e.id === contextMenu.id);
-            if (el) setStatusMessage(`${getElementTypeName(el.type)} 삭제됨`);
-            deleteElement(contextMenu.id);
+            const targetIds = selectedIds.includes(contextMenu.id)
+              ? selectedIds
+              : [contextMenu.id];
+            if (targetIds.length === 1) {
+              const el = elements.find((e) => e.id === targetIds[0]);
+              if (el) setStatusMessage(`${getElementTypeName(el.type)} 삭제됨`);
+            } else {
+              setStatusMessage(`${targetIds.length}개 요소 삭제됨`);
+            }
+            deleteElements(targetIds);
           }}
           onDuplicate={() => {
-            const src = elements.find((e) => e.id === contextMenu.id);
-            if (!src) return;
-            const newEl = {
-              ...src,
-              id: crypto.randomUUID(),
-              x: src.x + 20,
-              y: src.y + 20,
-            } as CanvasElement;
-            addElement(newEl);
+            const srcIds = selectedIds.includes(contextMenu.id)
+              ? selectedIds
+              : [contextMenu.id];
+            const src = elements.filter((e) => srcIds.includes(e.id));
+            const newEls = buildPastedElements(src);
+            addElements(newEls);
             setStatusMessage("복제됨");
           }}
           onBringForward={() => {

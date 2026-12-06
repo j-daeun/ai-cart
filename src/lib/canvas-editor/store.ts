@@ -25,8 +25,8 @@ export interface EditorState {
   elements: CanvasElement[]
   canvasHeight: number
 
-  // Selection
-  selectedId: string | null
+  // Selection (array for multi-select support)
+  selectedIds: string[]
 
   // Dirty flag (leave warning)
   isDirty: boolean
@@ -44,11 +44,13 @@ interface EditorActions {
 
   // Element actions
   addElement: (element: CanvasElement) => void
+  addElements: (elements: CanvasElement[]) => void
   updateElement: (id: string, updates: Partial<CanvasElement>) => void
   deleteElement: (id: string) => void
+  deleteElements: (ids: string[]) => void
 
   // Selection
-  setSelectedId: (id: string | null) => void
+  setSelectedIds: (ids: string[]) => void
 
   // Canvas height
   setCanvasHeight: (height: number) => void
@@ -99,7 +101,7 @@ function currentSnapshot(state: Pick<EditorState, 'elements' | 'canvasHeight'>):
 export const useEditorStore = create<EditorState & EditorActions>((set, get) => ({
   elements: [],
   canvasHeight: CANVAS_INITIAL_HEIGHT,
-  selectedId: null,
+  selectedIds: [],
   isDirty: false,
   history: initialHistory,
   exportSession: null,
@@ -120,7 +122,19 @@ export const useEditorStore = create<EditorState & EditorActions>((set, get) => 
       elements: [...state.elements, element],
       history: newHistory,
       isDirty: true,
-      selectedId: element.id,
+      selectedIds: [element.id],
+    })
+  },
+
+  addElements(elements) {
+    const state = get()
+    const snap = currentSnapshot(state)
+    const newHistory = pushHistory(state.history, snap, snap)
+    set({
+      elements: [...state.elements, ...elements],
+      history: newHistory,
+      isDirty: true,
+      selectedIds: elements.map((e) => e.id),
     })
   },
 
@@ -142,14 +156,32 @@ export const useEditorStore = create<EditorState & EditorActions>((set, get) => 
     }
     set({
       elements: state.elements.filter((e) => e.id !== id),
-      selectedId: state.selectedId === id ? null : state.selectedId,
+      selectedIds: state.selectedIds.filter((i) => i !== id),
       history: newHistory,
       isDirty: true,
     })
   },
 
-  setSelectedId(id) {
-    set({ selectedId: id })
+  deleteElements(ids) {
+    const state = get()
+    const snap = currentSnapshot(state)
+    const newHistory = pushHistory(state.history, snap, snap)
+    const idSet = new Set(ids)
+    for (const element of state.elements) {
+      if (idSet.has(element.id) && element.type === 'image') {
+        removeImage(element.imageId)
+      }
+    }
+    set({
+      elements: state.elements.filter((e) => !idSet.has(e.id)),
+      selectedIds: state.selectedIds.filter((i) => !idSet.has(i)),
+      history: newHistory,
+      isDirty: true,
+    })
+  },
+
+  setSelectedIds(ids) {
+    set({ selectedIds: ids })
   },
 
   setCanvasHeight(height) {
@@ -285,7 +317,7 @@ export const useEditorStore = create<EditorState & EditorActions>((set, get) => 
     set({
       elements: [],
       canvasHeight: CANVAS_INITIAL_HEIGHT,
-      selectedId: null,
+      selectedIds: [],
       isDirty: false,
       history: initialHistory,
       exportSession: null,

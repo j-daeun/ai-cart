@@ -5,52 +5,74 @@
  *
  * T11: Hex 색상 직접 입력 (RGB 형식 거부 → Toast), 이미지 교체 버튼
  * T12: 텍스트 스타일 패널 (fontWeight 셀렉터, B/I/U/S 버튼, 편집 모드 연동)
+ * S4: elements[] 배열 — 다중선택 시 텍스트·도형 패널 세로 쌓기, targetType별 onUpdate
  */
 
 import { useState, useEffect } from "react";
 import type { CanvasElement, TextSpan } from "@/lib/canvas-editor/types";
 
+type TargetType = "text" | "shape" | "image";
+
 interface Props {
-  element: CanvasElement | null;
+  elements: CanvasElement[];
   isEditing: boolean;
-  onUpdate: (updates: Partial<CanvasElement>) => void;
+  onUpdate: (updates: Partial<CanvasElement>, targetType: TargetType) => void;
   onShowToast: (message: string, type: "info" | "error" | "success") => void;
   onReplaceImage: (objectUrl: string) => void;
 }
 
+function shapeTitle(type: string, count: number): string {
+  if (count > 1) return "도형";
+  switch (type) {
+    case "rect": return "사각형";
+    case "circle": return "원형";
+    case "star": return "별";
+    default: return "도형";
+  }
+}
+
 export default function PropertyPanel({
-  element,
+  elements,
   isEditing,
   onUpdate,
   onShowToast,
   onReplaceImage,
 }: Props) {
-  if (element === null) return null;
+  if (elements.length === 0) return null;
+
+  const textEls = elements.filter(
+    (e): e is Extract<CanvasElement, { type: "text" }> => e.type === "text",
+  );
+  const shapeEls = elements.filter((e) =>
+    e.type === "rect" || e.type === "circle" || e.type === "star",
+  );
+  const imageEls = elements.filter((e) => e.type === "image");
+
+  if (textEls.length === 0 && shapeEls.length === 0 && imageEls.length === 0) {
+    return null;
+  }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", overflowY: "auto" }}>
-      {element.type === "text" && (
+      {textEls.length > 0 && (
         <TextPanel
-          element={element}
+          element={textEls[0]}
           isEditing={isEditing}
-          onUpdate={onUpdate}
+          onUpdate={(updates) => onUpdate(updates, "text")}
           onShowToast={onShowToast}
         />
       )}
-      {(element.type === "rect" || element.type === "circle" || element.type === "star") && (
+      {shapeEls.length > 0 && (
         <ShapeColorPanel
-          title={
-            element.type === "rect" ? "사각형" :
-            element.type === "circle" ? "원형" : "별"
-          }
+          title={shapeTitle(shapeEls[0].type, shapeEls.length)}
           colorId="shape-color"
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          color={(element as any).color as string}
-          onUpdate={onUpdate}
+          color={(shapeEls[0] as any).color as string}
+          onUpdate={(updates) => onUpdate(updates, "shape")}
           onShowToast={onShowToast}
         />
       )}
-      {element.type === "image" && (
+      {imageEls.length === 1 && (
         <ImagePanel onReplaceImage={onReplaceImage} />
       )}
     </div>
