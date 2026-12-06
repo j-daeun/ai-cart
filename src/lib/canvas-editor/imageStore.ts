@@ -18,6 +18,12 @@ export function removeImage(imageId: string): void {
   imageMap.delete(imageId)
 }
 
+export function replaceImage(imageId: string, newObjectUrl: string): void {
+  const oldUrl = imageMap.get(imageId)
+  if (oldUrl) URL.revokeObjectURL(oldUrl)
+  imageMap.set(imageId, newObjectUrl)
+}
+
 export function clearImages(): void {
   for (const url of imageMap.values()) URL.revokeObjectURL(url)
   imageMap.clear()
