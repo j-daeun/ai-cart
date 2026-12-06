@@ -70,13 +70,13 @@ test("Enter/Space로 버튼 활성화 (US4 Scenario 1)", async ({ page }) => {
   if (!testProductId) test.skip();
   await openEditor(page);
 
-  // Focus the "텍스트 추가" button and press Enter
-  await page.getByRole("button", { name: "텍스트 추가" }).focus();
+  // Focus the "타이틀" button and press Enter
+  await page.getByRole("button", { name: "타이틀" }).focus();
   await page.keyboard.press("Enter");
 
   // 실행 취소 버튼 활성 (요소가 추가됨)
   await expect(
-    page.getByRole("button", { name: "실행 취소 (Ctrl+Z)" }),
+    page.getByRole("button", { name: "되돌리기 (Ctrl+Z)" }),
   ).toBeEnabled();
 });
 
@@ -84,9 +84,9 @@ test("Delete 키로 요소 삭제 (US4 Scenario 3, FR-015)", async ({ page }) =>
   if (!testProductId) test.skip();
   await openEditor(page);
 
-  await page.getByRole("button", { name: "사각형 추가" }).click();
+  await page.getByRole("button", { name: "사각형" }).click();
   await expect(
-    page.getByRole("button", { name: "실행 취소 (Ctrl+Z)" }),
+    page.getByRole("button", { name: "되돌리기 (Ctrl+Z)" }),
   ).toBeEnabled();
 
   // Delete key
@@ -94,7 +94,7 @@ test("Delete 키로 요소 삭제 (US4 Scenario 3, FR-015)", async ({ page }) =>
 
   // After delete: 실행 취소 버튼 여전히 활성 (삭제도 히스토리 쌓임)
   await expect(
-    page.getByRole("button", { name: "실행 취소 (Ctrl+Z)" }),
+    page.getByRole("button", { name: "되돌리기 (Ctrl+Z)" }),
   ).toBeEnabled();
 });
 

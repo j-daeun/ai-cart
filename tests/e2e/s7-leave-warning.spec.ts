@@ -50,7 +50,7 @@ test("편집 내용 있을 때 새로고침 → beforeunload 이벤트 발생 (U
   ).toBeVisible({ timeout: 10000 });
 
   // 요소 추가 (isDirty=true)
-  await page.getByRole("button", { name: "사각형 추가" }).click();
+  await page.getByRole("button", { name: "사각형" }).click();
 
   // beforeunload 이벤트 등록 여부 확인 (실제 대화상자는 Playwright에서 차단됨)
   // isDirty=true 이면 beforeunload 핸들러가 e.preventDefault() 호출

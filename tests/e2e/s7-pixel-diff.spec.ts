@@ -43,7 +43,7 @@ test.afterAll(async () => {
   await client.from("products").delete().eq("id", testProductId);
 });
 
-test("사각형 추가 후 Konva stage가 캔버스를 렌더 (SC-002 기초 검증)", async ({
+test("사각형 후 Konva stage가 캔버스를 렌더 (SC-002 기초 검증)", async ({
   page,
 }) => {
   if (!testProductId) test.skip();
@@ -54,7 +54,7 @@ test("사각형 추가 후 Konva stage가 캔버스를 렌더 (SC-002 기초 검
     page.getByRole("toolbar", { name: "편집기 도구" }),
   ).toBeVisible({ timeout: 10000 });
 
-  await page.getByRole("button", { name: "사각형 추가" }).click();
+  await page.getByRole("button", { name: "사각형" }).click();
 
   // Verify that canvas element exists in the DOM (Konva renders to canvas)
   const canvas = page.locator("canvas").first();

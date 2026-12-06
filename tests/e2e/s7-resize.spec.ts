@@ -50,11 +50,11 @@ test("크기 조절 후 Ctrl+Z → 실행 취소 가능 (SC-003 ⑨)", async ({
     page.getByRole("toolbar", { name: "편집기 도구" }),
   ).toBeVisible({ timeout: 10000 });
 
-  // 사각형 추가 (크기 조절 가능한 요소)
-  await page.getByRole("button", { name: "사각형 추가" }).click();
+  // 사각형 (크기 조절 가능한 요소)
+  await page.getByRole("button", { name: "사각형" }).click();
 
   await expect(
-    page.getByRole("button", { name: "실행 취소 (Ctrl+Z)" }),
+    page.getByRole("button", { name: "되돌리기 (Ctrl+Z)" }),
   ).toBeEnabled();
 
   // 실행 취소
@@ -62,7 +62,7 @@ test("크기 조절 후 Ctrl+Z → 실행 취소 가능 (SC-003 ⑨)", async ({
 
   // 취소 후 다시 실행 버튼 활성화
   await expect(
-    page.getByRole("button", { name: "다시 실행 (Ctrl+Shift+Z)" }),
+    page.getByRole("button", { name: "다시실행 (Ctrl+Shift+Z)" }),
   ).toBeEnabled();
 });
 

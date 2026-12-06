@@ -63,8 +63,8 @@ test("전송 실패 주입 → '다시 올리기' 버튼 표시 (SC-003 ②)", a
     page.getByRole("toolbar", { name: "편집기 도구" }),
   ).toBeVisible({ timeout: 10000 });
 
-  await page.getByRole("button", { name: "사각형 추가" }).click();
-  await page.getByRole("button", { name: "내보내기" }).click();
+  await page.getByRole("button", { name: "사각형" }).click();
+  await page.getByRole("button", { name: "저장" }).click();
 
   // 실패 후 "다시 올리기" 버튼 표시
   await expect(
@@ -102,8 +102,8 @@ test("처리 실패 주입 → '다시 처리' 버튼 표시 (SC-003)", async ({
     page.getByRole("toolbar", { name: "편집기 도구" }),
   ).toBeVisible({ timeout: 10000 });
 
-  await page.getByRole("button", { name: "사각형 추가" }).click();
-  await page.getByRole("button", { name: "내보내기" }).click();
+  await page.getByRole("button", { name: "사각형" }).click();
+  await page.getByRole("button", { name: "저장" }).click();
 
   await expect(
     page.getByRole("button", { name: "다시 처리" }),
@@ -134,8 +134,8 @@ test("실패 후 편집 변경 시 '내보내기 다시 시도' 버튼 표시 (S
     page.getByRole("toolbar", { name: "편집기 도구" }),
   ).toBeVisible({ timeout: 10000 });
 
-  await page.getByRole("button", { name: "사각형 추가" }).click();
-  await page.getByRole("button", { name: "내보내기" }).click();
+  await page.getByRole("button", { name: "사각형" }).click();
+  await page.getByRole("button", { name: "저장" }).click();
 
   // Wait for failure
   await expect(
@@ -143,11 +143,11 @@ test("실패 후 편집 변경 시 '내보내기 다시 시도' 버튼 표시 (S
   ).toBeVisible({ timeout: 15000 });
 
   // After failure, make an edit change
-  await page.getByRole("button", { name: "텍스트 추가" }).click();
+  await page.getByRole("button", { name: "타이틀" }).click();
 
   // The "다시 올리기" button disappears (pngBlob = null, session reset)
   // And we can retry from scratch
   await expect(
-    page.getByRole("button", { name: "내보내기" }),
+    page.getByRole("button", { name: "저장" }),
   ).toBeEnabled();
 });

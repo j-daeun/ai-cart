@@ -53,15 +53,15 @@ test("올바른 token으로 편집기 진입 → 초기 캔버스(860×1200) + �
   });
 
   // 툴바 버튼 확인
-  await expect(page.getByRole("button", { name: "텍스트 추가" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "내보내기" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "타이틀" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "저장" })).toBeVisible();
 
-  // 실행 취소·다시 실행 버튼 비활성 (FR-004)
+  // 되돌리기·다시실행 버튼 비활성 (FR-004)
   await expect(
-    page.getByRole("button", { name: "실행 취소 (Ctrl+Z)" }),
+    page.getByRole("button", { name: "되돌리기 (Ctrl+Z)" }),
   ).toBeDisabled();
   await expect(
-    page.getByRole("button", { name: "다시 실행 (Ctrl+Shift+Z)" }),
+    page.getByRole("button", { name: "다시실행 (Ctrl+Shift+Z)" }),
   ).toBeDisabled();
 });
 

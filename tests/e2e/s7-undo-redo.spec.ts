@@ -53,21 +53,21 @@ test("편집 완료 후 Ctrl+Z → 직전 상태로 복원 (US2 Scenario 1)", as
   if (!testProductId) test.skip();
   await openEditor(page);
 
-  // 사각형 추가
-  await page.getByRole("button", { name: "사각형 추가" }).click();
+  // 사각형
+  await page.getByRole("button", { name: "사각형" }).click();
   await expect(
-    page.getByRole("button", { name: "실행 취소 (Ctrl+Z)" }),
+    page.getByRole("button", { name: "되돌리기 (Ctrl+Z)" }),
   ).toBeEnabled();
 
   // 실행 취소 → 다시 실행 활성화
   await page.keyboard.press("Control+z");
   await expect(
-    page.getByRole("button", { name: "다시 실행 (Ctrl+Shift+Z)" }),
+    page.getByRole("button", { name: "다시실행 (Ctrl+Shift+Z)" }),
   ).toBeEnabled();
 
   // 취소 후 실행 취소 버튼 비활성 (초기 상태로 돌아감)
   await expect(
-    page.getByRole("button", { name: "실행 취소 (Ctrl+Z)" }),
+    page.getByRole("button", { name: "되돌리기 (Ctrl+Z)" }),
   ).toBeDisabled();
 });
 
@@ -75,18 +75,18 @@ test("Ctrl+Shift+Z → 다시 실행 (US2 Scenario 2)", async ({ page }) => {
   if (!testProductId) test.skip();
   await openEditor(page);
 
-  await page.getByRole("button", { name: "텍스트 추가" }).click();
+  await page.getByRole("button", { name: "타이틀" }).click();
   await page.keyboard.press("Control+z");
   await expect(
-    page.getByRole("button", { name: "다시 실행 (Ctrl+Shift+Z)" }),
+    page.getByRole("button", { name: "다시실행 (Ctrl+Shift+Z)" }),
   ).toBeEnabled();
 
   await page.keyboard.press("Control+Shift+z");
   await expect(
-    page.getByRole("button", { name: "다시 실행 (Ctrl+Shift+Z)" }),
+    page.getByRole("button", { name: "다시실행 (Ctrl+Shift+Z)" }),
   ).toBeDisabled();
   await expect(
-    page.getByRole("button", { name: "실행 취소 (Ctrl+Z)" }),
+    page.getByRole("button", { name: "되돌리기 (Ctrl+Z)" }),
   ).toBeEnabled();
 });
 
@@ -96,18 +96,18 @@ test("취소 후 새 편집 → 다시 실행 목록 초기화 (US2 Scenario 5)"
   if (!testProductId) test.skip();
   await openEditor(page);
 
-  await page.getByRole("button", { name: "텍스트 추가" }).click();
+  await page.getByRole("button", { name: "타이틀" }).click();
   await page.keyboard.press("Control+z");
   await expect(
-    page.getByRole("button", { name: "다시 실행 (Ctrl+Shift+Z)" }),
+    page.getByRole("button", { name: "다시실행 (Ctrl+Shift+Z)" }),
   ).toBeEnabled();
 
   // 새 편집 동작
-  await page.getByRole("button", { name: "사각형 추가" }).click();
+  await page.getByRole("button", { name: "사각형" }).click();
 
   // 다시 실행 버튼 비활성 (future 초기화)
   await expect(
-    page.getByRole("button", { name: "다시 실행 (Ctrl+Shift+Z)" }),
+    page.getByRole("button", { name: "다시실행 (Ctrl+Shift+Z)" }),
   ).toBeDisabled();
 });
 
@@ -117,10 +117,10 @@ test("툴바 취소 버튼으로도 동작 (US2 Scenario 1 - button path)", asyn
   if (!testProductId) test.skip();
   await openEditor(page);
 
-  await page.getByRole("button", { name: "사각형 추가" }).click();
-  await page.getByRole("button", { name: "실행 취소 (Ctrl+Z)" }).click();
+  await page.getByRole("button", { name: "사각형" }).click();
+  await page.getByRole("button", { name: "되돌리기 (Ctrl+Z)" }).click();
 
   await expect(
-    page.getByRole("button", { name: "다시 실행 (Ctrl+Shift+Z)" }),
+    page.getByRole("button", { name: "다시실행 (Ctrl+Shift+Z)" }),
   ).toBeEnabled();
 });
