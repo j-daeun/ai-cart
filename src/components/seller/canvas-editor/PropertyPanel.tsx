@@ -79,7 +79,7 @@ function TextPanel({
   }, [element.id, element.fontSize]);
 
   // Type-safe wrapper for TextElement updates
-  function update(partial: Partial<{ spans: TextSpan[]; fontSize: number; fontWeight: "300" | "400" | "700"; color: string }>) {
+  function update(partial: Partial<{ spans: TextSpan[]; fontSize: number; fontWeight: "300" | "400" | "700"; align: "left" | "center" | "right"; color: string }>) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     onUpdate(partial as any as Partial<CanvasElement>);
   }
@@ -126,7 +126,15 @@ function TextPanel({
   ];
 
   return (
-    <aside style={panelStyle}>
+    <aside
+      style={panelStyle}
+      onMouseDown={(e) => {
+        // Prevent contentEditable from losing focus when clicking any panel control.
+        // B/I/U/S buttons already call preventDefault in their own onMouseDown;
+        // this catches all other controls (select, number input, color inputs).
+        if (isEditing) e.preventDefault();
+      }}
+    >
       <PanelHeader>텍스트</PanelHeader>
 
       <div style={fieldGroupStyle}>
@@ -175,6 +183,32 @@ function TextPanel({
                       toggleStyle(key);
                     }
                   }}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </Field>
+
+        {/* Alignment buttons (L / C / R) */}
+        <Field label="정렬">
+          <div style={{ display: "flex", gap: 4 }}>
+            {(["left", "center", "right"] as const).map((alignValue) => {
+              const label = alignValue === "left" ? "L" : alignValue === "center" ? "C" : "R";
+              const isActive = (element.align ?? "left") === alignValue;
+              return (
+                <button
+                  key={alignValue}
+                  type="button"
+                  aria-label={label}
+                  aria-pressed={isActive}
+                  style={{
+                    ...styleButtonBase,
+                    background: isActive ? "#e0e7ff" : "white",
+                    color: isActive ? "#4338ca" : "#374151",
+                  }}
+                  onClick={() => update({ align: alignValue })}
                 >
                   {label}
                 </button>

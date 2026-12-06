@@ -88,6 +88,7 @@ function layoutSpans(
   fontSize: number,
   fontWeight: string,
   fontFamily: string,
+  align: "left" | "center" | "right" = "left",
 ): { lines: LayoutLine[]; totalHeight: number } {
   const lineHeight = fontSize * TEXT_LINE_HEIGHT_RATIO;
 
@@ -178,6 +179,22 @@ function layoutSpans(
 
   if (lines.length === 0) {
     lines.push({ tokens: [], y: 0 });
+  }
+
+  // Apply alignment offset per line
+  if (align !== "left") {
+    for (const line of lines) {
+      if (line.tokens.length === 0) continue;
+      const lastToken = line.tokens[line.tokens.length - 1];
+      const lineWidth = lastToken.x + lastToken.width;
+      const offset =
+        align === "center"
+          ? (maxWidth - lineWidth) / 2
+          : maxWidth - lineWidth; // "right"
+      for (const token of line.tokens) {
+        token.x += offset;
+      }
+    }
   }
 
   return { lines, totalHeight: lines.length * lineHeight };
@@ -527,9 +544,10 @@ function RichTextNode({
         element.fontSize,
         element.fontWeight,
         "Noto Sans KR",
+        element.align ?? "left",
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [element.spans, element.width, element.fontSize, element.fontWeight],
+    [element.spans, element.width, element.fontSize, element.fontWeight, element.align],
   );
 
   return (
@@ -584,11 +602,13 @@ function RichTextNode({
       />
       {layout.lines.map((line, lineIdx) =>
         line.tokens.map((token, tokenIdx) => {
-          // fontStyle: span-level bold/italic only (element.fontWeight not applied here)
-          const fontStyle =
-            token.span.bold && token.span.italic ? "bold italic" :
-            token.span.bold ? "bold" :
-            token.span.italic ? "italic" : "normal";
+          // Apply element-level fontWeight (300/400/700) plus span-level bold/italic.
+          // Konva fontStyle maps directly to CSS font shorthand prefix, so numeric
+          // weights ("300 24px 'Noto Sans KR'") are valid Canvas 2D font strings.
+          const effectiveWeight = token.span.bold ? "700" : element.fontWeight;
+          const fontStyle = token.span.italic
+            ? `italic ${effectiveWeight}`
+            : effectiveWeight;
           const textDeco = [
             token.span.underline ? "underline" : "",
             token.span.strikethrough ? "line-through" : "",

@@ -723,6 +723,7 @@ export default function CanvasEditor({ productId, uploadToken, productName }: Pr
             fontWeight: editingElement.fontWeight,
             color: editingElement.color,
             lineHeight: TEXT_LINE_HEIGHT_RATIO,
+            textAlign: editingElement.align ?? "left",
             outline: "2px solid #6366f1",
             background: "rgba(255,255,255,0.97)",
             padding: 0,

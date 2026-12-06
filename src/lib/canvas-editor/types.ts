@@ -26,6 +26,7 @@ export interface TextElement extends ElementBase {
   spans: TextSpan[] // rich text content
   fontSize: number // px, applies to all spans
   fontWeight: '300' | '400' | '700' // whole-element weight (300=light, 400=normal, 700=bold)
+  align?: 'left' | 'center' | 'right' // text alignment, defaults to 'left'
   color: string // CSS hex color (e.g. "#000000")
 }
 
