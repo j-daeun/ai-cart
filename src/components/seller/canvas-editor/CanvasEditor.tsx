@@ -539,6 +539,14 @@ export default function CanvasEditor({ productId, uploadToken, productName }: Pr
     }
     if (!stageRef.current) return;
 
+    // Deselect all before capture so Transformer handles don't appear in the PNG.
+    // Two rAF ticks: first lets React re-render + react-konva reconcile,
+    // second lets Konva redraw the layer without the transformer.
+    setSelectedIds([]);
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+
     await runExportPipeline({
       stage: stageRef.current,
       productId,
