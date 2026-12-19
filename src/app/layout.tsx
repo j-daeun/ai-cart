@@ -1,8 +1,16 @@
 import type { Metadata } from "next";
+import { Noto_Sans_KR } from "next/font/google";
 import "./globals.css";
 import SkipNav from "@/components/layout/SkipNav";
 import Header from "@/components/layout/Header";
 import QueryProvider from "@/components/providers/QueryProvider";
+
+// T007: Noto Sans KR for canvas editor text rendering (plan.md §Plan-Level Decisions)
+const notoSansKR = Noto_Sans_KR({
+  subsets: ["latin"],
+  variable: "--font-noto-sans-kr",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "AI Cart",
@@ -22,7 +30,7 @@ export default function RootLayout({
        * 레이아웃이 뷰포트 폭에 맞게 자연스럽게 줄어듦.
        * max-w-[480px] mx-auto: 데스크톱에서 모바일 레이아웃 가운데 정렬
        */}
-      <body>
+      <body className={notoSansKR.variable}>
         <QueryProvider>
           <SkipNav />
           {/*

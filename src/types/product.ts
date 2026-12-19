@@ -24,13 +24,21 @@ export type ProductListState = {
 
 // ---- S2: 상품 상세 타입 ----
 
+/** S4: 긴 상세 이미지 분할 조각 한 개 */
+export type DetailImageChunk = {
+  sequence: number; // 0-based 순서
+  width: number; // 픽셀 (사전 저장, CLS 방지용)
+  height: number; // 픽셀 (사전 저장, CLS 방지용)
+  url: string; // public_url
+};
+
 /** 상품 상세 화면 전체 데이터 (서버에서 조회, 클라이언트에 props로 전달) */
 export type ProductDetail = {
   id: string;
   name: string;
   price: number; // 원 단위 정수
   thumbnailUrl: string; // 대표 이미지 URL
-  detailImageUrl: string | null; // 긴 상세 이미지 URL. 없으면 null (FR-002)
+  detailChunks: DetailImageChunk[]; // 분할 조각 목록. 빈 배열 = 조각 없음 (FR-007)
   optionGroups: OptionGroup[]; // 없으면 빈 배열 (FR-012)
   stocks: StockEntry[];
 };

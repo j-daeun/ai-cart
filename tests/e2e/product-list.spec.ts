@@ -278,7 +278,8 @@ test.describe("error retry", () => {
     });
 
     await page.goto("/");
-    await expect(page.getByRole("alert")).toBeVisible({ timeout: 10000 });
+    // getByTestId 사용 — Next.js route announcer(role="alert")와 구분
+    await expect(page.getByTestId("error-retry")).toBeVisible({ timeout: 10000 });
   });
 });
 
