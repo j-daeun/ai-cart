@@ -12,9 +12,18 @@ const notoSansKR = Noto_Sans_KR({
   display: "swap",
 });
 
+const description =
+  "중저가 휴대폰과 느린 네트워크에서도 상품 탐색부터 결제까지 막힘없이 이어지는 모바일 커머스 포트폴리오";
+
 export const metadata: Metadata = {
   title: "AI Cart",
-  description: "AI에게 말하면 원하는 상품을 장바구니까지 담아주는 모바일 커머스",
+  description,
+  openGraph: {
+    title: "AI Cart",
+    description,
+    type: "website",
+    locale: "ko_KR",
+  },
 };
 
 export default function RootLayout({
