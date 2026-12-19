@@ -11,6 +11,9 @@ const nextConfig: NextConfig = {
     return config;
   },
   images: {
+    // 로컬 Supabase(127.0.0.1)는 remotePatterns에서 의도적으로 허용한 주소이므로
+    // Next.js 15+ SSRF 방어 경고를 명시적으로 해제한다
+    dangerouslyAllowLocalIP: true,
     remotePatterns: [
       {
         // Supabase Storage — product-images 버킷 공개 URL 허용 (FR-021)
