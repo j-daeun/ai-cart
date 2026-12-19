@@ -92,6 +92,23 @@ test("[US3] 결제 성공: 장바구니 → 성공 화면 → 주문 항목 장�
     page.getByRole("link", { name: "주문 확인하기" })
   ).toBeVisible();
 
+  // payment/success의 useEffect(clearAll)가 sessionStorage에 반영될 때까지 대기.
+  // useEffect는 브라우저 페인트 이후 실행되므로 텍스트 visible 확인만으로는 충분하지 않음.
+  // page.goto 전에 미리 대기하지 않으면 페이지 전환 시 useEffect가 취소될 수 있음.
+  await page.waitForFunction(
+    () => {
+      const raw = sessionStorage.getItem("ai-cart-storage");
+      if (!raw) return true;
+      try {
+        const parsed = JSON.parse(raw);
+        return (parsed?.state?.items?.length ?? 0) === 0;
+      } catch {
+        return false;
+      }
+    },
+    { timeout: 10_000 }
+  );
+
   // 장바구니: 주문 항목 제거 확인
   await page.goto("/cart");
   await expect(page.getByText(product.name)).not.toBeVisible({ timeout: 3_000 });
