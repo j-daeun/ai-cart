@@ -21,7 +21,8 @@
       "Bash(git diff)",
       "Bash(git diff *)",
       "Bash(git log)",
-      "Bash(git log *)"
+      "Bash(git log *)",
+      "WebFetch(domain:docs.tosspayments.com)"
     ],
     "deny": [
       "Bash(git push --force*)",
