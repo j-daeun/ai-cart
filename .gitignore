@@ -12,6 +12,9 @@ node_modules/
 .next/
 out/
 
+# Next.js auto-generated agent instructions (next dev/build 가 자동 생성)
+AGENTS.md
+
 # Supabase local Docker state
 supabase/.branches/
 supabase/.temp/
