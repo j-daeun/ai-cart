@@ -101,11 +101,11 @@ export default function CheckoutPage({ source, directItems }: CheckoutPageProps)
       } else {
         // Toss Payments SDK (Phase 6 T031에서 완성)
         // 임시: Toss SDK loadTossPayments 호출
-        const { loadTossPayments } = await import("@tosspayments/tosspayments-sdk");
+        const { loadTossPayments, ANONYMOUS } = await import("@tosspayments/tosspayments-sdk");
         const toss = await loadTossPayments(
           process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY ?? ""
         );
-        const payment = toss.payment({ customerKey: "GUEST_" + idempotencyKey });
+        const payment = toss.payment({ customerKey: ANONYMOUS });
         await payment.requestPayment({
           method: "CARD",
           amount: { currency: "KRW", value: amount },

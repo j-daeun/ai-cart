@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  turbopack: {},
   // E2E 테스트 환경에서 webpack 캐시 직렬화 메모리 오류 방지 (Windows)
   // DISABLE_WEBPACK_CACHE=1 로 명시적으로 활성화
   webpack: (config, { dev }) => {
